@@ -46,9 +46,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant,
 			Content: "picking up where the crash left off."}})
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}))
+		golem.DecodeText())
 	if err != nil {
 		fmt.Println("golem.New:", err)
 		return

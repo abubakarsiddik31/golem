@@ -61,9 +61,7 @@ func main() {
 	}
 
 	agent, err := golem.New[any, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTokenCounter[any, string](counter),
 		golem.WithHistoryProcessor[any, string](golem.BudgetHistory(counter, 200)),
 		golem.WithUsageLimit[any, string](golem.UsageLimit{PerRequestInputTokens: 250}),

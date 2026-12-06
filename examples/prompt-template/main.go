@@ -46,9 +46,7 @@ func newAgent() *golem.Agent[config, string] {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Refunds follow the policy in my instructions."}},
 	)
 	agent, err := golem.New[config, string](m,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		// The instructions function renders the template per run, so a
 		// changed dependency value changes the prompt. Field-only
 		// templates cannot fail at execute time; if one grows function

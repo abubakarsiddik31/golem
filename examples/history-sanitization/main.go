@@ -52,9 +52,7 @@ func main() {
 			return tool.Text("the chart shows growth"), nil
 		},
 	})
-	decoder := golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-		return response.Message.Content, nil
-	})
+	decoder := golem.DecodeText()
 	client := testmodel.New().Respond(
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "The chart shows steady growth."}},
 	)

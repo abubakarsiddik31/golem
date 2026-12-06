@@ -21,9 +21,7 @@ func main() {
 	}
 
 	defaultAgent, err := golem.New[struct{}, string](testmodel.New().Respond(response),
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}))
+		golem.DecodeText())
 	if err != nil {
 		fmt.Println("golem.New:", err)
 		return
@@ -36,9 +34,7 @@ func main() {
 	fmt.Printf("default: output=%q finish=%s\n", result.Output, result.FinishReason)
 
 	strictAgent, err := golem.New[struct{}, string](testmodel.New().Respond(response),
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithContentFilterError[struct{}, string](),
 	)
 	if err != nil {

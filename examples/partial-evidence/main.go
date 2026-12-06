@@ -28,9 +28,7 @@ func main() {
 			return tool.Text("golem agents preserve evidence"), nil
 		},
 	})
-	decoder := golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-		return response.Message.Content, nil
-	})
+	decoder := golem.DecodeText()
 
 	// First run: the model requests the tool, the tool answers, then the
 	// provider fails on the next turn.

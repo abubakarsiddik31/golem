@@ -40,9 +40,7 @@ func main() {
 		Message: model.Message{Role: model.RoleAssistant, Content: "The file says: file contents."},
 	})
 	agent, err := golem.New[actor, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[actor, string](readFile, deleteFile),
 		golem.WithPrepareTools[actor, string](func(_ context.Context, runCtx golem.RunContext[actor], specs []model.ToolSpec) ([]model.ToolSpec, error) {
 			if runCtx.Deps.Role == "admin" {

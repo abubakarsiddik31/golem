@@ -47,9 +47,7 @@ func main() {
 			return tool.Text("within budget"), nil
 		},
 	})
-	decoder := golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-		return response.Message.Content, nil
-	})
+	decoder := golem.DecodeText()
 
 	// First run: the model charges, then asks the guard, which vetoes the
 	// next request. The model never gets another turn.

@@ -69,9 +69,7 @@ func main() {
 	)
 
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithInstructions[struct{}, string]("Search for a tool before using one that is not listed."),
 		golem.WithTools[struct{}, string](buildTool(eager)),
 		golem.WithDeferredTools[struct{}, string](deferredTools...),

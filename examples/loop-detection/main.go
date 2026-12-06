@@ -34,9 +34,7 @@ func main() {
 	}
 	client := testmodel.New().Respond(call("call-1"), call("call-2"), call("call-3"), call("call-4"))
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](poll),
 		golem.WithLoopDetection[struct{}, string](3),
 	)

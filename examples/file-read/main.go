@@ -50,9 +50,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "two features shipped"}},
 	)
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](read),
 	)
 	if err != nil {

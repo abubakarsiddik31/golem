@@ -12,7 +12,6 @@ import (
 	"os"
 
 	"github.com/abubakarsiddik31/golem"
-	"github.com/abubakarsiddik31/golem/model"
 	"github.com/abubakarsiddik31/golem/providers/openai"
 )
 
@@ -41,9 +40,7 @@ func main() {
 
 	agent, err := golem.New[struct{}, string](
 		client,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
+		golem.DecodeText(),
 	)
 	if err != nil {
 		fmt.Println("golem.New:", err)

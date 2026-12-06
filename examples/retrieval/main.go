@@ -122,9 +122,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "The Team plan is twenty-nine dollars per month."}},
 	)
 	agent, err := golem.New[struct{}, string](answer,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](
 			retrieval.MustNew[struct{}](retrieval.ToolConfig{Index: index, Embedder: embedder}),
 		),

@@ -74,9 +74,7 @@ func main() {
 	})
 
 	agent, err := golem.New[workshop, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithInstructions[workshop, string]("Use the lookup_part tool before answering questions about parts."),
 		golem.WithTools[workshop, string](lookupPart),
 	)
