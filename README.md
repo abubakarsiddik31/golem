@@ -21,6 +21,10 @@
   <a href="https://abubakarsiddik31.github.io/golem/"><strong>Read the Documentation »</strong></a>
 </p>
 
+<p align="center">
+  <img src="assets/demo/golem-run-demo.gif" alt="Terminal: go run examples/run-events prints the run's model and tool events; go run examples/cost prints token usage, dollar cost, and a cost cap stopping a run" width="760">
+</p>
+
 ---
 
 ## Why Golem?
