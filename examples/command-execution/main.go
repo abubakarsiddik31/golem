@@ -49,9 +49,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "the command ran"}},
 	)
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](run),
 		// The policy denial is a correctable rejection: give the run a
 		// retry budget so the model can pick another command.

@@ -44,9 +44,7 @@ func main() {
 	// port, and the port's observer drives it from the event stream.
 	tracer := &printingTracer{}
 	agent, err := golem.New[string, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[string, string](getPlayerName),
 		golem.WithRunEvents[string, string](telemetry.Observer(tracer)),
 	)
@@ -84,9 +82,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "found"},
 			Usage: model.Usage{InputTokens: 30, OutputTokens: 2}},
 	),
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[string, string](secretTool),
 		golem.WithRunEvents[string, string](telemetry.ObserverWithOptions(redacted, telemetry.WithRedactor(
 			func(content string) string { return strings.ReplaceAll(content, "hunter2", "[redacted]") }))),

@@ -35,9 +35,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "The build failed on a test timeout."}},
 	)
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](readLog),
 		golem.WithToolOutputLimit[struct{}, string](400),
 	)

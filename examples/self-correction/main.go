@@ -59,9 +59,7 @@ func main() {
 	})
 
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](roll),
 		golem.WithToolRetries[struct{}, string](2),
 	)

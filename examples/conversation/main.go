@@ -34,9 +34,7 @@ func main() {
 		return
 	}
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithInstructions[struct{}, string]("Answer in one short sentence."),
 		// Long chats stay bounded: every run sends at most the newest 20
 		// messages of history, cut at a turn that can open a request.

@@ -55,9 +55,7 @@ func main() {
 	})
 
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithInstructions[struct{}, string]("You are a concise terminal assistant. Inspect the local workspace when it helps, and never invent command output."),
 		golem.WithTools[struct{}, string](readFile, runCommand),
 		golem.WithToolOutputLimit[struct{}, string](8<<10),

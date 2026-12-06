@@ -34,9 +34,7 @@ func main() {
 			Usage: model.Usage{InputTokens: 260, OutputTokens: 14}},
 	)
 	agent, err := golem.New[string, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[string, string](getPlayerName),
 	)
 	if err != nil {
@@ -92,9 +90,7 @@ func main() {
 	held, err := golem.New[string, string](testmodel.New().Respond(
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "the fourth move"},
 			Usage: model.Usage{InputTokens: 310, OutputTokens: 5}},
-	), golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-		return response.Message.Content, nil
-	}))
+	), golem.DecodeText())
 	if err != nil {
 		fmt.Println("golem.New:", err)
 		return

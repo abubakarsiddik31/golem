@@ -3,7 +3,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -19,9 +18,7 @@ import (
 func main() {
 	agent, err := golem.New[struct{}, string](testmodel.New().Respond(model.Response{
 		Message: model.Message{Role: model.RoleAssistant, Content: "Hello from the Golem agent."},
-	}), golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-		return response.Message.Content, nil
-	}))
+	}), golem.DecodeText())
 	if err != nil {
 		fmt.Println("golem.New:", err)
 		return

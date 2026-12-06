@@ -56,9 +56,7 @@ func main() {
 		CacheWritePerMTok: 3.75,
 	}
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](lookupCity),
 		golem.WithPrice[struct{}, string](price),
 	)
@@ -85,9 +83,7 @@ func main() {
 			Usage:   model.Usage{InputTokens: 90_000, OutputTokens: 20_000},
 		},
 	),
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithPrice[struct{}, string](price),
 		golem.WithUsageLimit[struct{}, string](golem.UsageLimit{Cost: 0.10}),
 	)

@@ -56,9 +56,7 @@ func run() error {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Deleted scratch.txt; final-report.txt was denied."}},
 	)
 	agent, err := golem.New[*workspace, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[*workspace, string](deleteFile),
 	)
 	if err != nil {

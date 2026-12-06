@@ -65,9 +65,7 @@ description: Draft consistent release notes from merged work. Use when preparing
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "notes drafted"}},
 	)
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](loading),
 	)
 	if err != nil {

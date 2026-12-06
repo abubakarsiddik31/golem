@@ -25,9 +25,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "continuing"}}).Respond(
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "forked"}})
 	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithRunEvents[struct{}, string](func(event golem.RunEvent) {
 			fmt.Printf("  event %-12s run=%s conversation=%s\n",
 				event.Kind, event.RunID, event.ConversationID)

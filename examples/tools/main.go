@@ -59,9 +59,7 @@ func main() {
 	})
 
 	agent, err := golem.New[roster, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithInstructions[roster, string]("Always use the get_player_name tool; never guess names."),
 		golem.WithTools[roster, string](getPlayerName),
 	)

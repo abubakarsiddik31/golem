@@ -79,9 +79,7 @@ func run() error {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "the server echoed back"}},
 	)
 	agent, err := golem.New[struct{}, string](fakeModel,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[struct{}, string](tools...),
 	)
 	if err != nil {
