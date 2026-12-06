@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="golem favicon">
+  <title>golem</title>
+  <rect width="512" height="512" rx="96" fill="#141A26"/>
+  <g transform="translate(256,262) scale(3.15) translate(-493,-180)">
+    <g stroke="#E8EDF4" stroke-width="44" stroke-linecap="round" fill="none">
+      <path d="M 507 214 A 40 40 0 1 1 535 205"/>
+      <line x1="450" y1="180" x2="530" y2="180"/>
+    </g>
+    <circle cx="462" cy="150" r="16" fill="#00ADD8"/>
+    <circle cx="518" cy="150" r="16" fill="#00ADD8"/>
+  </g>
+</svg>
