@@ -99,3 +99,68 @@ func TestAgentRunFailsDecodeStageForMalformedJSONWithoutBudget(t *testing.T) {
 		t.Fatalf("error = %v, want the ModelRetry cause preserved", err)
 	}
 }
+
+func TestDecodeTextReturnsContentVerbatim(t *testing.T) {
+	t.Parallel()
+
+	content := "  pong\n\nwith {\"json\": \"left alone\"}  "
+	got, err := golem.DecodeText().Decode(context.Background(), model.Response{
+		Message: model.Message{Role: model.RoleAssistant, Content: content},
+	})
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	if got != content {
+		t.Fatalf("Decode() = %q, want %q", got, content)
+	}
+}
+
+func TestDecodeTextAcceptsEmptyContent(t *testing.T) {
+	t.Parallel()
+
+	got, err := golem.DecodeText().Decode(context.Background(), model.Response{
+		Message: model.Message{Role: model.RoleAssistant},
+	})
+	if err != nil || got != "" {
+		t.Fatalf("Decode() = %q, %v; want empty text and no error", got, err)
+	}
+}
+
+func TestDecodeTextDecodesAgentOutput(t *testing.T) {
+	t.Parallel()
+
+	client := &fakeModel{response: model.Response{
+		Message: model.Message{Role: model.RoleAssistant, Content: "pong"},
+	}}
+	agent, err := golem.New[struct{}, string](client, golem.DecodeText())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	result, err := agent.Run(context.Background(), golem.RunContext[struct{}]{}, "ping")
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if result.Output != "pong" {
+		t.Fatalf("Output = %q, want %q", result.Output, "pong")
+	}
+}
+
+func TestDecodeTextRunKeepsModelFailureStage(t *testing.T) {
+	t.Parallel()
+
+	cause := errors.New("provider unavailable")
+	agent, err := golem.New[struct{}, string](&fakeModel{err: cause}, golem.DecodeText())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	_, err = agent.Run(context.Background(), golem.RunContext[struct{}]{}, "ping")
+	var runErr *golem.RunError
+	if !errors.As(err, &runErr) || runErr.Stage != golem.StageModel {
+		t.Fatalf("error = %v, want a RunError at %v", err, golem.StageModel)
+	}
+	if !errors.Is(err, cause) {
+		t.Fatalf("error = %v, want it to wrap %v", err, cause)
+	}
+}

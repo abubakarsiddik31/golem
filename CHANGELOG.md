@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Plain-text decoder.** `golem.DecodeText()` returns the response
+  content as the agent's `string` output, verbatim, so the smallest agent
+  no longer needs a `DecodeFunc` closure. It is the same behavior callers
+  hand-wrote before: no trimming, and empty content is a valid result.
+  The README, getting-started guide, and the `minimal` and
+  `testing-without-a-provider` examples use it.
 - **Interactive CLI assistant example.** `examples/cli-assistant` streams a
   terminal chat loop with conversation history, bounded `shell` and
   `fileread` tools, run-event tool notices, output/loop limits, Ctrl+C
