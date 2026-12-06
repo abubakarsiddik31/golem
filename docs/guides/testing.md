@@ -73,6 +73,7 @@ packages, and the opt-in `TestLive*` integration tests.
 - `testmodel.Func` and `testmodel.StreamFunc` — function adapters for tests
   whose outcome depends on the normalized request or context.
 - `testmodel.Emit` — safely forwards a streaming delta from a `StreamFunc`.
+- `golem.DecodeText()` — the response text as a `string` output.
 - `golem.DecodeFunc[Output]` — inline decoders for assertions.
 
 ## Gotchas

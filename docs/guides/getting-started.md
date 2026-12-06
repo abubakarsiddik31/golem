@@ -15,7 +15,9 @@ this setup.
 An agent is built once with `golem.New[Deps, Output]` and run many times.
 Two collaborators are required: a `model.Model` (usually a provider
 adapter) and an `OutputDecoder[Output]` — the boundary where untrusted
-model output becomes an application value. Everything else —
+model output becomes an application value. For a plain-text answer use
+`golem.DecodeText()`; for a typed value use `golem.DecodeJSON[T]()` or
+write your own with `golem.DecodeFunc`. Everything else —
 instructions, tools, budgets, schemas — is an option function.
 
 A run returns a `Result[Output]` carrying the typed output, the full
@@ -70,11 +72,7 @@ OPENAI_API_KEY=sk-... go run ./examples/minimal
 
 ```go
 client, _ := openai.New(openai.Config{APIKey: apiKey, Model: "gpt-4o-mini"})
-agent, _ := golem.New[struct{}, string](client,
-    golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-        return r.Message.Content, nil
-    }),
-)
+agent, _ := golem.New[struct{}, string](client, golem.DecodeText())
 result, err := agent.Run(ctx, golem.RunContext[struct{}]{}, "Reply with exactly the word: pong")
 ```
 
@@ -83,7 +81,8 @@ result, err := agent.Run(ctx, golem.RunContext[struct{}]{}, "Reply with exactly 
 - `golem.New[Deps, Output](model, decoder, options ...Option[Deps, Output]) (*Agent[Deps, Output], error)`
 - `(*Agent).Run(ctx, runCtx, prompt) (Result[Output], error)`
 - `golem.RunContext[Deps]{Deps: value}`
-- `golem.DecodeFunc[Output](func(ctx, model.Response) (Output, error))`
+- `golem.DecodeText() OutputDecoder[string]` — the response text, verbatim
+- `golem.DecodeFunc[Output](func(ctx, model.Response) (Output, error))` — a custom decoder
 - `golem.WithInstructionsFunc[Deps, Output](func(ctx, RunContext[Deps]) string)` — per-run instructions; compose with `text/template` for templating
 
 ## Gotchas

@@ -8,6 +8,17 @@ import (
 	"github.com/abubakarsiddik31/golem/model"
 )
 
+// DecodeText returns an OutputDecoder that takes the final response's
+// message content as the agent's string output, verbatim: no trimming and
+// no validation, so empty content is a valid result. Use it for free-form
+// answers; use DecodeJSON when the output must have a shape, or DecodeFunc
+// to validate the text yourself.
+func DecodeText() OutputDecoder[string] {
+	return DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
+		return response.Message.Content, nil
+	})
+}
+
 // DecodeJSON returns an OutputDecoder that decodes the final response's
 // message content as JSON into Output. Content that is not valid JSON for
 // Output is rejected as *model.ModelRetry — a correctable rejection — so

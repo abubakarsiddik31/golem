@@ -32,9 +32,7 @@ func main() {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Anne wins"}},
 	)
 	agent, err := golem.New[string, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, response model.Response) (string, error) {
-			return response.Message.Content, nil
-		}),
+		golem.DecodeText(),
 		golem.WithTools[string, string](getPlayerName),
 	)
 	if err != nil {

@@ -75,6 +75,7 @@ agent, _ := golem.New[struct{}, City](client, golem.DecodeJSON[City](),
 - `golem.WithOutputSchema[Deps, Output](schema json.RawMessage)`
 - `golem.WithOutputTool[Deps, Output](name, description string, schema json.RawMessage)`
 - `golem.DecodeJSON[Output]() OutputDecoder[Output]`
+- `golem.DecodeText() OutputDecoder[string]` — for free-form text; no shape, no validation
 - `model.Request.OutputSchema` — the provider-neutral request field.
 
 ## Gotchas

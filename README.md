@@ -112,7 +112,6 @@ import (
 	"os"
 
 	"github.com/abubakarsiddik31/golem"
-	"github.com/abubakarsiddik31/golem/model"
 	"github.com/abubakarsiddik31/golem/providers/openai"
 )
 
@@ -125,11 +124,7 @@ func main() {
 		panic(err)
 	}
 
-	agent, err := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
-	)
+	agent, err := golem.New[struct{}, string](client, golem.DecodeText())
 	if err != nil {
 		panic(err)
 	}
@@ -190,11 +185,7 @@ func TestAgent(t *testing.T) {
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "pong"}},
 	)
 
-	agent, _ := golem.New[struct{}, string](client,
-		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
-			return r.Message.Content, nil
-		}),
-	)
+	agent, _ := golem.New[struct{}, string](client, golem.DecodeText())
 
 	result, err := agent.Run(context.Background(), golem.RunContext[struct{}]{}, "ping")
 	if err != nil || result.Output != "pong" {
