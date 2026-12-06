@@ -20,11 +20,14 @@ license; the SVGs are the source of truth.
 | Wordmark PNG exports | `logo/golem-wordmark.png`, `logo/golem-wordmark-dark.png` (1200 px wide, transparent) | Places SVG is unsupported |
 | Mark (light) | `logo/golem-mark.svg` / `logo/golem-mark.png` (512 px) | Square contexts on light backgrounds |
 | Mark (dark badge) | `logo/golem-mark-dark.svg` / `logo/golem-mark-dark.png` (512 px) | GitHub/org avatar, app icon, favicon source |
+| Favicon (small-size variant) | `logo/golem-favicon.svg` | Browser tab and docs site favicon (`docs/guides/assets/images/favicon.png`, 96 px). Larger eyes and glyph than the mark so the face survives at 16 px |
 | Social card | `social/golem-social-card.png` (1280×640) | GitHub social preview, Open Graph, link unfurls |
 
 The mark is the wordmark's `e` alone: the golem face at avatar scale. The docs
-site favicon and header logo (`docs/guides/assets/images/`) are generated from
-it.
+site header logo (`docs/guides/assets/images/logo.svg`) is the mark. The favicon
+is a small-size cut of it: the same shapes with the eyes enlarged and the glyph
+filling more of the badge, regenerated with
+`rsvg-convert -w 96 -h 96 assets/brand/logo/golem-favicon.svg -o docs/guides/assets/images/favicon.png`.
 
 ## Usage rules
 
