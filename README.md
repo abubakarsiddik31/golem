@@ -3,8 +3,9 @@
 </p>
 
 <p align="center">
-  <strong>A Go-first framework for building dependable, production-grade AI agents.</strong><br>
-  Compile-time type safety, zero external dependencies, explicit execution control, and deep MCP integration.
+  <strong>Golem: a type-safe AI agent framework for Go.</strong><br>
+  Pydantic AI made agents easy in Python. Golem brings that to Go.<br>
+  Zero dependencies, per-run cost caps, and an offline test model.
 </p>
 
 <p align="center">
@@ -28,12 +29,13 @@ Python frameworks like Pydantic AI made agent prototyping easy. Production syste
 
 - **Type-safe:** `Agent[Deps, Output]` and `RunContext[Deps]` give tools typed dependencies and typed results. No `map[string]any`.
 - **Zero dependencies:** standard library only, so builds are fast and the supply-chain surface is small.
+- **Cost-bounded:** cap tokens, requests, tool calls, or dollars per run.
+- **Offline-testable:** `testmodel` scripts a model deterministically, so agent tests need no network, mocks, or API key. See [Testing Without a Provider](#testing-without-a-provider).
 - **Any model:** OpenAI, Anthropic, Gemini, Bedrock, Azure, Groq, DeepSeek, Ollama, and LM Studio.
 - **Self-correcting:** the model can retry bad tool calls or output (`ModelRetry`), with fallback models, backoff, and per-tool timeouts.
 - **Auditable:** every run returns messages, token usage, cost, and live events. A failed run keeps its partial evidence (`RunError.Partial`).
 - **Human-in-the-loop:** pause a run for approval or an external result, then resume it.
 - **Built-in tools:** MCP client and server, PDF, Office, web, file, and shell tools, plus skills, planning, and memory.
-- **Cost-bounded:** cap tokens, requests, tool calls, or dollars per run.
 
 ---
 
