@@ -309,9 +309,10 @@ The feature guides publish as the official documentation site; preview it locall
 
 ## Community & Contributing
 
-Golem is an open-source project and actively welcomes community contributions!
+Golem is an open-source project and actively welcomes community contributions! If it is useful to you, a ⭐ on the repo helps other Go developers find it.
 
 - [Good First Issues](https://github.com/abubakarsiddik31/golem/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — approachable issues scoped for newcomers
+- [Help Wanted](https://github.com/abubakarsiddik31/golem/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) — larger tasks where a contributor's input matters
 - [Roadmap](docs/ROADMAP.md) — direction, open items, and design decisions
 - [GitHub Discussions](https://github.com/abubakarsiddik31/golem/discussions) — ask usage questions, share architectures, and propose RFCs
 - [Issues](https://github.com/abubakarsiddik31/golem/issues) — bug reports and concrete feature requests, not general questions
