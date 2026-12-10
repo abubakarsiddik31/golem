@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v1.3.0 — 2026-12-10
+
+The third additive post-v1 minor. `apidiff` passes against v1.2.0; no
+existing exported API changed incompatibly. This release lets a Golem
+agent serve as an MCP tool, keeps oversized tool output reachable
+instead of only truncating it, makes memory persist to files with
+protection against lost updates and flagged content, and widens loop
+detection and citations. Documentation is complete at 40 guides, every
+example runs offline, and statement coverage is 81.7%.
+
 ### Added
 
 - **Plain-text decoder.** `golem.DecodeText()` returns the response
