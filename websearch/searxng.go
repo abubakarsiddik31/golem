@@ -58,11 +58,20 @@ func (s *SearXNG) Search(ctx context.Context, query string, limit int) ([]Result
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		// The request URL includes the user's search text.
+		if urlErr, ok := err.(*url.Error); ok {
+			err = urlErr.Err
+		}
+		return nil, fmt.Errorf("websearch: SearXNG request: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &StatusError{StatusCode: resp.StatusCode, URL: endpoint.Scheme + "://" + endpoint.Host + endpoint.EscapedPath()}
+		endpoint.RawQuery, endpoint.Fragment, endpoint.User = "", "", nil
+		status := &StatusError{StatusCode: resp.StatusCode, URL: endpoint.String()}
+		if resp.StatusCode == http.StatusForbidden {
+			return nil, fmt.Errorf("%w: JSON may be disabled on this SearXNG instance. Check search.formats in settings.yml", status)
+		}
+		return nil, status
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
 	if err != nil {
@@ -80,6 +89,9 @@ func (s *SearXNG) Search(ctx context.Context, query string, limit int) ([]Result
 	}
 	if err := json.Unmarshal(body, &data); err != nil {
 		return nil, fmt.Errorf("websearch: decode SearXNG response: %w", err)
+	}
+	if data.Results == nil {
+		return nil, fmt.Errorf("websearch: missing SearXNG results array")
 	}
 	results := make([]Result, 0, min(limit, len(data.Results)))
 	for _, row := range data.Results {

@@ -2,8 +2,10 @@ package websearch
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -25,5 +27,64 @@ func TestSearXNGSearch(t *testing.T) {
 	want := Result{Title: "first", URL: "https://example.com", Snippet: "summary"}
 	if err != nil || len(got) != 1 || got[0] != want {
 		t.Fatalf("got %#v, %v", got, err)
+	}
+}
+
+func TestSearXNGDisabledJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "private body", http.StatusForbidden)
+	}))
+	defer server.Close()
+	backend := &SearXNG{BaseURL: server.URL}
+	_, err := backend.Search(context.Background(), "private query", 2)
+	var status *StatusError
+	if !errors.As(err, &status) || status.StatusCode != 403 || !strings.Contains(err.Error(), "search.formats") || strings.Contains(err.Error(), "private") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestSearXNGResponses(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		wantErr    bool
+	}{
+		{"empty", `{"results":[]}`, false},
+		{"malformed", `{"results":`, true},
+		{"missing", `{}`, true},
+		{"oversized", strings.Repeat(" ", int(maxBodyBytes)) + `{}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.UserAgent() != DefaultUserAgent {
+					t.Errorf("User-Agent = %q", r.UserAgent())
+				}
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			backend := &SearXNG{BaseURL: server.URL}
+			got, err := backend.Search(context.Background(), "test", 2)
+			if (err != nil) != tc.wantErr || len(got) != 0 {
+				t.Fatalf("got %v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestSearXNGCancellationAndConfig(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Error("unexpected request") }))
+	defer server.Close()
+	backend := &SearXNG{BaseURL: server.URL}
+	if _, err := backend.Search(ctx, "private", 1); !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "private") {
+		t.Fatalf("cancel: %v", err)
+	}
+	if results, err := backend.Search(context.Background(), "test", 0); err != nil || len(results) != 0 {
+		t.Fatalf("zero limit: %v %v", results, err)
+	}
+	for _, invalid := range []*SearXNG{{}, {BaseURL: "relative"}, {BaseURL: server.URL, Timeout: -1}} {
+		if _, err := invalid.Search(context.Background(), "test", 1); err == nil {
+			t.Error("expected configuration error")
+		}
 	}
 }
