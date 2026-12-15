@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -20,6 +21,8 @@ type SearXNG struct {
 	Timeout time.Duration
 	// UserAgent defaults to DefaultUserAgent.
 	UserAgent string
+	// Categories limits the search to these categories. Empty uses instance defaults.
+	Categories []string
 }
 
 var _ Backend = (*SearXNG)(nil)
@@ -45,6 +48,9 @@ func (s *SearXNG) Search(ctx context.Context, query string, limit int) ([]Result
 	values := endpoint.Query()
 	values.Set("format", "json")
 	values.Set("q", query)
+	if len(s.Categories) != 0 {
+		values.Set("categories", strings.Join(s.Categories, ","))
+	}
 	endpoint.RawQuery = values.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
 	if err != nil {

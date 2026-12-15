@@ -1,11 +1,11 @@
 // Command web-search gives an agent the web_search tool and runs it
-// offline against a fake backend; a real run uses the keyless DuckDuckGo
-// default or the application's own Backend.
+// offline by default. Pass -searxng with an instance root to try a live search.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 
 	"github.com/abubakarsiddik31/golem"
@@ -24,7 +24,13 @@ func (backend) Search(_ context.Context, query string, _ int) ([]websearch.Resul
 }
 
 func main() {
-	search := websearch.MustNew[struct{}](websearch.Config{Backend: backend{}})
+	root := flag.String("searxng", "", "SearXNG instance root (default: offline example)")
+	flag.Parse()
+	var myBackend websearch.Backend = backend{}
+	if *root != "" {
+		myBackend = &websearch.SearXNG{BaseURL: *root}
+	}
+	search := websearch.MustNew[struct{}](websearch.Config{Backend: myBackend})
 
 	client := testmodel.New().Respond(
 		model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{
@@ -32,7 +38,7 @@ func main() {
 			Name: websearch.ToolName,
 			Args: json.RawMessage(`{"query":"Go agent frameworks","limit":2}`),
 		}}}},
-		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Two results found; the overview is the place to start."}},
+		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "The search is complete. See the tool output below."}},
 	)
 	agent, err := golem.New[struct{}, string](client,
 		golem.DecodeText(),

@@ -16,13 +16,16 @@ func TestSearXNGSearch(t *testing.T) {
 		if r.Method != http.MethodGet || r.URL.Path != "/prefix/search" || q.Get("q") != query || q.Get("format") != "json" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
 		}
+		if q.Get("categories") != "news,science" {
+			t.Errorf("categories = %q", q.Get("categories"))
+		}
 		if r.Header.Get("Accept") != "application/json" || r.UserAgent() != "fixture" {
 			t.Errorf("headers: %v", r.Header)
 		}
 		_, _ = w.Write([]byte(`{"results":[{"title":"first","url":"https://example.com","content":"summary"},{"title":"second","url":"https://example.org"}]}`))
 	}))
 	defer server.Close()
-	backend := &SearXNG{BaseURL: server.URL + "/prefix/", Client: server.Client(), UserAgent: "fixture"}
+	backend := &SearXNG{BaseURL: server.URL + "/prefix/", Client: server.Client(), UserAgent: "fixture", Categories: []string{"news", "science"}}
 	got, err := backend.Search(context.Background(), query, 1)
 	want := Result{Title: "first", URL: "https://example.com", Snippet: "summary"}
 	if err != nil || len(got) != 1 || got[0] != want {
@@ -55,6 +58,9 @@ func TestSearXNGResponses(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Has("categories") {
+					t.Error("empty categories override instance defaults")
+				}
 				if r.UserAgent() != DefaultUserAgent {
 					t.Errorf("User-Agent = %q", r.UserAgent())
 				}

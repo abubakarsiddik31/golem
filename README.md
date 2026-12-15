@@ -265,7 +265,7 @@ mcpserver/    Expose one Golem agent as an MCP tool (stdio or stateless HTTP)
 pdfextract/   Common tool: layout-aware PDF parser (tables, images, text)
 docextract/   Common tool: Word, Excel, PowerPoint, CSV, and Markdown extractor
 webfetch/     Common tool: fetch a URL as agent-readable text
-websearch/    Common tool: ranked web search behind a backend port
+websearch/    Common tool: ranked search with DuckDuckGo, SearXNG or a custom backend
 fileread/     Common tool: read a file as agent-readable text
 shell/        Common tool: run one command, return combined output
 skills/       Common tool: standard SKILL.md folder progressive loader
