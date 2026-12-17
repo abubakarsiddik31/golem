@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Completion checks.** `golem.WithOutputCheck` verifies a decoded output
+  against application state with the run's dependencies and sends a
+  `ModelRetry` rejection back to the model through the output-retry loop.
 - **Wrap up at a usage limit.** `golem.WithWrapUp` answers a crossed
   `UsageLimit` with one final model turn instead of failing, reported on
   `Result.WrappedUp` (ADR 0062).
