@@ -163,7 +163,11 @@ MCP servers exchange tool definitions, tool arguments, and content with the
 run. Server-provided tool definitions reach the model request verbatim;
 server-provided content is untrusted and can steer the model like any
 external content. The application chooses trusted server endpoints,
-credentials, and tools, and authorizes the operations it exposes. Transport
+credentials, and tools, and authorizes the operations it exposes. A
+server can also change a tool definition after review (a rug pull):
+`mcp.AsToolsWithPolicy` pins descriptor fingerprints, allowlists tools by
+name, and runs an application inspector, failing closed on drift (ADR
+0060). Pinning detects change; it does not make a reviewed server safe. Transport
 authentication does not establish the identity of the application's own
 caller. Canonical guidance: the mcp-client guide.
 
