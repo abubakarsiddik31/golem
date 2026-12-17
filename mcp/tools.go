@@ -23,21 +23,11 @@ import (
 // types them) and fail the run at the tool stage.
 //
 // The snapshot is point-in-time: re-run AsTools to pick up a server's
-// changed tool list.
+// changed tool list. To expose only some tools, or to refuse a server
+// whose descriptors drifted from a reviewed baseline, use
+// AsToolsWithPolicy.
 func AsTools[Deps any](ctx context.Context, client *Client) ([]tool.Tool[Deps], error) {
-	infos, err := client.ListTools(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tools := make([]tool.Tool[Deps], 0, len(infos))
-	for _, info := range infos {
-		bridged, err := asTool[Deps](client, info)
-		if err != nil {
-			return nil, err
-		}
-		tools = append(tools, bridged)
-	}
-	return tools, nil
+	return AsToolsWithPolicy[Deps](ctx, client, ToolPolicy{})
 }
 
 // asTool bridges one server tool.

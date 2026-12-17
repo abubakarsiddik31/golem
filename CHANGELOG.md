@@ -4,6 +4,11 @@
 
 ### Added
 
+- **MCP tool descriptor pinning.** `mcp.AsToolsWithPolicy` exposes only
+  allowlisted tools and fails closed when a descriptor no longer matches
+  its recorded fingerprint (`ToolInfo.Fingerprint`, `mcp.Pins`,
+  `Client.PinTools`) or an application `Inspect` function rejects it,
+  defending against tool-definition "rug pulls" (ADR 0060).
 - **Permission policy.** `package permission` turns allow, ask, and deny
   rules over tool names and arguments into a tool guard. A new
   `guard.Ask` verdict pauses the run for approval before the tool runs,
