@@ -79,6 +79,7 @@ type Agent[Deps any, Output any] struct {
 	outputToolName     string
 	outputToolSpec     model.ToolSpec
 	usageLimit         UsageLimit
+	wrapUp             string
 	tokenCounter       tokens.Counter
 	price              model.Price
 	runEvents          func(RunEvent)
@@ -645,6 +646,32 @@ func WithUsageLimit[Deps any, Output any](limit UsageLimit) Option[Deps, Output]
 	}
 }
 
+// DefaultWrapUp is the instruction WithWrapUp sends when given none.
+const DefaultWrapUp = "You have reached this run's usage limit and can no longer use tools. " +
+	"Answer now with the best result you can give from what you have already gathered, " +
+	"and say plainly what is incomplete."
+
+// WithWrapUp answers a crossed UsageLimit with one final model turn
+// instead of failing the run. When a limit is crossed while the model is
+// still working — it requested tools, or tool executions pushed the run
+// over — the requested calls are closed unexecuted, instruction is sent
+// as a user message (DefaultWrapUp when empty), and the model's reply is
+// the run's output with Result.WrappedUp set. The bound is then enforced
+// after every model response, not only when the run ends. If the model
+// asks for tools again on that turn, the run fails at the usage stage as
+// without WrapUp. The wrap-up turn is on top of the limit, so a run can
+// exceed it by one response, and a response that finishes the run while
+// crossing the bound is accepted rather than failed. It does not apply
+// to PerRequestInputTokens, which stops a request before it is sent.
+func WithWrapUp[Deps any, Output any](instruction string) Option[Deps, Output] {
+	return func(agent *Agent[Deps, Output]) {
+		if instruction == "" {
+			instruction = DefaultWrapUp
+		}
+		agent.wrapUp = instruction
+	}
+}
+
 // WithTokenCounter wires a tokens.Counter so the run can price a request
 // before sending it: UsageLimit.PerRequestInputTokens turns the counter
 // into a pre-send bound checked before every model call. A nil counter
@@ -910,6 +937,9 @@ type Result[Output any] struct {
 	// Pending is non-nil when the run paused awaiting deferred tool
 	// calls; see DeferredRequests for the resolution contract.
 	Pending *DeferredRequests
+	// WrappedUp is true when a UsageLimit was crossed and the output is
+	// the model's WithWrapUp answer rather than a normally finished run.
+	WrappedUp bool
 	// RunID identifies this run: minted fresh per run — never inherited
 	// from history — unless WithRunID supplies one. It rides every event
 	// the run emits and every message the run added to Messages, so a
@@ -1197,6 +1227,21 @@ func (a *Agent[Deps, Output]) runLoop(ctx context.Context, runCtx RunContext[Dep
 	}
 
 	for attempt := 0; ; attempt++ {
+		// The bound is enforced inside the loop, against the run's
+		// cumulative totals, after every model response, so a runaway
+		// tool loop stops at the crossing turn. The post-run check below
+		// still covers a final response that crosses it.
+		baseUsage, baseCalls, baseTools := usage, modelCalls, toolExecutions
+		toolConfig.WrapUp = a.wrapUp
+		toolConfig.Budget = func(u model.Usage, calls, tools int) error {
+			total := baseUsage
+			addUsage(&total, u)
+			var cost float64
+			if a.price != nil {
+				cost = a.price.Cost(total)
+			}
+			return a.usageLimit.check(total, baseCalls+calls, baseTools+tools, cost)
+		}
 		request := model.Request{Messages: messages, ToolSpecs: specs, OutputSchema: a.outputSchema}
 		var outcome runner.Outcome
 		var err error
@@ -1233,7 +1278,7 @@ func (a *Agent[Deps, Output]) runLoop(ctx context.Context, runCtx RunContext[Dep
 		addUsage(&usage, outcome.Usage)
 		modelCalls += outcome.ModelCalls
 		toolExecutions += outcome.ToolExecutions
-		if err := a.usageLimit.check(usage, modelCalls, toolExecutions, runCost()); err != nil {
+		if err := a.usageLimit.check(usage, modelCalls, toolExecutions, runCost()); err != nil && a.wrapUp == "" {
 			return Result[Output]{}, &RunError{Stage: StageUsage, Err: err,
 				Partial: partialEvidence(identity, outcome.Messages, usage, outcome.FinishReason, modelCalls, toolExecutions, runCost())}
 		}
@@ -1263,7 +1308,7 @@ func (a *Agent[Deps, Output]) runLoop(ctx context.Context, runCtx RunContext[Dep
 		output, err := a.decoder.Decode(ctx, outcome.Response)
 		if err == nil {
 			return Result[Output]{Output: output, Messages: a.closeOutputCall(outcome.Messages, outcome.Response),
-				Usage: usage, FinishReason: outcome.FinishReason,
+				Usage: usage, FinishReason: outcome.FinishReason, WrappedUp: outcome.WrappedUp,
 				Requests: modelCalls, ToolCalls: toolExecutions, Cost: runCost(),
 				RunID: identity.RunID, ConversationID: identity.ConversationID}, nil
 		}

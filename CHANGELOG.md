@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Wrap up at a usage limit.** `golem.WithWrapUp` answers a crossed
+  `UsageLimit` with one final model turn instead of failing, reported on
+  `Result.WrappedUp` (ADR 0062).
 - **Skill scanning.** `skills.Config.Scanner` checks every skill's name,
   description, and body before the catalog is built and leaves a flagged
   skill out; `OnRejected` reports each one (ADR 0061).
@@ -21,6 +24,9 @@
 
 ### Fixed
 
+- Usage limits are now enforced after each model response, as documented,
+  instead of after the whole tool loop: a run that crosses a bound stops
+  before that response's tools execute. The error and stage are unchanged.
 - **Result guard replacements.** A result guard's `Replace` verdict now
   reaches the model; before, only a `Block` changed the tool result, so a
   redaction guard redacted nothing the model read.

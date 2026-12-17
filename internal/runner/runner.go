@@ -118,6 +118,10 @@ type Outcome struct {
 	// is the assistant turn that requested the calls, and Messages ends
 	// with the results of the batch's executed calls only.
 	Pending []PendingCall
+	// WrappedUp reports that a Budget bound ended the run through the
+	// WrapUp turn: the final response answers a run that ran out of
+	// budget.
+	WrappedUp bool
 }
 
 // PendingCall is one tool call that deferred instead of executing.
@@ -154,6 +158,17 @@ type SummaryConfig struct {
 // ToolConfig controls execution of declared tools. Zero values preserve the
 // original sequential behavior: no default timeout and no parallel calls.
 type ToolConfig struct {
+	// Budget, when non-nil, is checked after each model response and
+	// before each following turn with the loop's own cumulative usage
+	// and activity. A non-nil error ends the run with that error — or,
+	// with WrapUp set, grants one final turn; see WrapUp.
+	Budget func(usage model.Usage, modelCalls, toolExecutions int) error
+	// WrapUp, when non-empty and Budget reports an error, answers the
+	// bound with one last model turn instead of failing: tool calls the
+	// model requested are closed unexecuted, WrapUp is sent as a user
+	// message, and that turn runs with Budget unchecked. If the turn
+	// still requests tools, the run fails with the Budget error.
+	WrapUp         string
 	DefaultRetries int
 	DefaultTimeout time.Duration
 	Parallel       bool
@@ -519,11 +534,44 @@ func execute[Deps any](
 		loopState = newLoopState(*toolConfig.Loop)
 	}
 
+	wrapped := false
+	// budgetStop answers a crossed Budget bound: with WrapUp set it
+	// closes any unanswered tool calls, appends the wrap-up instruction,
+	// and reports true so the loop runs the final turn; otherwise the
+	// caller fails the run with err.
+	budgetStop := func(pending []model.ToolCall) bool {
+		if toolConfig.WrapUp == "" || wrapped {
+			return false
+		}
+		for _, c := range pending {
+			closing := model.Message{Role: model.RoleTool, ToolCallID: c.ID, ToolName: c.Name,
+				Content: "Not executed: the run reached its usage limit."}
+			ids.Stamp(&closing)
+			messages = append(messages, closing)
+		}
+		instruction := model.Message{Role: model.RoleUser, Content: toolConfig.WrapUp}
+		ids.Stamp(&instruction)
+		messages = append(messages, instruction)
+		wrapped = true
+		return true
+	}
+
 	for turn := 0; ; turn++ {
 		if err := ctx.Err(); err != nil {
 			return partialOutcome(messages, usage, counts, lastFinish), err
 		}
-		if turn >= maxIterations {
+		if turn > 0 && toolConfig.Budget != nil && !wrapped {
+			if berr := toolConfig.Budget(usage, counts.modelCalls, counts.toolExecutions); berr != nil {
+				if !budgetStop(nil) {
+					return partialOutcome(messages, usage, counts, lastFinish), berr
+				}
+			}
+		}
+		turnLimit := maxIterations
+		if wrapped {
+			turnLimit++ // the wrap-up turn is on top of the iteration bound
+		}
+		if turn >= turnLimit {
 			return partialOutcome(messages, usage, counts, lastFinish), fmt.Errorf("%w after %d turns", ErrLoopLimit, maxIterations)
 		}
 		specs := advertisedSpecs(index, req.ToolSpecs, tools, messages)
@@ -569,10 +617,29 @@ func execute[Deps any](
 				ModelCalls:   counts.modelCalls, ToolExecutions: counts.toolExecutions}, ErrContentFilter
 		}
 
+		if toolConfig.Budget != nil && len(response.Message.ToolCalls) > 0 {
+			if berr := toolConfig.Budget(usage, counts.modelCalls, counts.toolExecutions); berr != nil {
+				_, answers := findCallByName(response.Message.ToolCalls, outputTool)
+				switch {
+				case outputTool != "" && answers:
+					// The model is finishing; the caller's post-run
+					// check decides what a crossed bound means.
+				case wrapped:
+					// The wrap-up turn may only answer; a tool request
+					// there means the model could not finish in budget.
+					return partialOutcome(messages, usage, counts, lastFinish), berr
+				case budgetStop(response.Message.ToolCalls):
+					continue
+				default:
+					return partialOutcome(messages, usage, counts, lastFinish), berr
+				}
+			}
+		}
+
 		if len(response.Message.ToolCalls) == 0 {
 			outcome := Outcome{Response: response, Messages: messages, Usage: usage,
-				FinishReason: response.FinishReason,
-				ModelCalls:   counts.modelCalls, ToolExecutions: counts.toolExecutions}
+				FinishReason: response.FinishReason, WrappedUp: wrapped,
+				ModelCalls: counts.modelCalls, ToolExecutions: counts.toolExecutions}
 			if loopState != nil {
 				if loopErr := loopState.checkText(response.Message.Content); loopErr != nil {
 					if loopState.cfg.Action == LoopNudge {
@@ -592,6 +659,7 @@ func execute[Deps any](
 				outcome.ModelCalls = counts.modelCalls
 				outcome.ToolExecutions = counts.toolExecutions
 				outcome.FinishReason = response.FinishReason
+				outcome.WrappedUp = wrapped
 				return outcome, nil
 			}
 		}
