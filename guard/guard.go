@@ -151,7 +151,10 @@ func ApplyToolCall(ctx context.Context, guards []ToolGuard, call model.ToolCall)
 		case ActionRetry:
 			return call, &model.ModelRetry{Err: errors.New(verdict.Reason)}
 		case ActionAsk:
-			if asked == nil {
+			// An approved re-run already has its decision: the chain
+			// still runs for Replace and Block, but an Ask does not
+			// pause the call a second time.
+			if asked == nil && !tool.CallApproved(ctx) {
 				asked = &tool.Deferred{Kind: tool.DeferApproval, Reason: verdict.Reason}
 			}
 		default:

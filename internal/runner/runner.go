@@ -997,13 +997,17 @@ func executeTool[Deps any](ctx context.Context, declared tool.Tool[Deps], deps D
 	return result, err
 }
 
-// ExecuteApprovedTool re-runs one approved deferred call: the tool
-// executes under tool.WithApprovedCall so CallApproved reports true, with
-// the same narrowest-deadline policy as loop executions. It is the resume
-// path for approval-kind pending calls; callers surface failures as tool
-// errors.
-func ExecuteApprovedTool[Deps any](ctx context.Context, declared tool.Tool[Deps], deps Deps, args json.RawMessage, defaultTimeout time.Duration) (tool.Result, error) {
-	return executeTool(tool.WithApprovedCall(ctx), declared, deps, args, defaultTimeout)
+// ExecuteApprovedCall re-runs one approved deferred call through the same
+// guards and output policy as a first execution: the tool-call guards run
+// with any Ask ignored (the decision was made), so argument rewrites and
+// Block verdicts still apply; the tool executes under tool.WithApprovedCall;
+// and result guards, the output limit, spill, and summary run over a
+// successful result. A guard Block becomes the refusal text as the call's
+// result. Failures return as errors for the caller to surface as tool errors.
+func ExecuteApprovedCall[Deps any](ctx context.Context, declared tool.Tool[Deps], deps Deps, call model.ToolCall, config ToolConfig) (tool.Result, error) {
+	item := toolCallResult[Deps]{call: call, declared: declared}
+	resolveCall(tool.WithApprovedCall(ctx), &item, deps, config, config.DefaultTimeout)
+	return item.result, item.err
 }
 
 // finishOnOutput ends the run on the model's call to the output tool.

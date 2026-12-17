@@ -55,7 +55,8 @@ type Rule struct {
 	// input, so parse defensively: an Allow rule should return false
 	// when the arguments do not parse, and a Deny or Ask rule true.
 	When func(args json.RawMessage) bool
-	// Decision applies when the rule matches.
+	// Decision applies when the rule matches. The zero value is Ask, so
+	// a rule that forgets it asks rather than allows.
 	Decision Decision
 	// Reason explains an Ask (the approval prompt) or a Deny (what the
 	// model reads). Empty uses a generic message naming the tool.

@@ -350,6 +350,34 @@ func WithInputGuards[Deps any, Output any](guards ...guard.InputGuard) Option[De
 	}
 }
 
+// outputPolicyConfigs returns the spill and summary configurations the
+// agent's tool-output options describe, nil when unset.
+func (a *Agent[Deps, Output]) outputPolicyConfigs() (*runner.SpillConfig, *runner.SummaryConfig) {
+	var spill *runner.SpillConfig
+	if a.spillStore != nil {
+		spill = &runner.SpillConfig{Threshold: a.spillThreshold, Put: a.spillStore.Put}
+	}
+	var summary *runner.SummaryConfig
+	if a.summaryFn != nil {
+		summary = &runner.SummaryConfig{Threshold: a.summaryThreshold, Summarize: a.summaryFn}
+	}
+	return spill, summary
+}
+
+// approvedToolConfig is the tool configuration an approved resume
+// applies: the guards and output policy of a first execution.
+func (a *Agent[Deps, Output]) approvedToolConfig() runner.ToolConfig {
+	spill, summary := a.outputPolicyConfigs()
+	return runner.ToolConfig{
+		DefaultTimeout: a.toolTimeout,
+		ToolGuards:     a.toolGuards,
+		ResultGuards:   a.resultGuards,
+		OutputLimit:    a.toolOutputLimit,
+		Spill:          spill,
+		Summary:        summary,
+	}
+}
+
 // WithToolGuards registers guards that run over each tool call's
 // arguments in registration order before the tool executes: Allow
 // passes the call on, Replace substitutes raw JSON arguments (later
@@ -358,9 +386,9 @@ func WithInputGuards[Deps any, Output any](guards ...guard.InputGuard) Option[De
 // skips execution — the model reads a synthetic refusal where it
 // expected the tool's output and can route around it. Ask pauses the
 // run for approval before the tool executes, like a tool that defers
-// itself (see RunWithDeferredResults); an approved call executes
-// without running the guards again, and a Block later in the chain
-// still wins over an earlier Ask. A guard-blocked
+// itself (see RunWithDeferredResults). An approved call runs the chain
+// again with Asks ignored, so a Replace or Block still applies, and a
+// Block later in the chain wins over an earlier Ask. A guard-blocked
 // call never executes and does not count toward the run's tool-call
 // activity, but it emits its start and end events like any call. Nil
 // guards fail New.
@@ -1137,14 +1165,7 @@ func (a *Agent[Deps, Output]) runLoop(ctx context.Context, runCtx RunContext[Dep
 	case a.loopThreshold > 0:
 		loop = &runner.LoopConfig{RepeatedCall: a.loopThreshold, Action: runner.LoopStop}
 	}
-	var spill *runner.SpillConfig
-	if a.spillStore != nil {
-		spill = &runner.SpillConfig{Threshold: a.spillThreshold, Put: a.spillStore.Put}
-	}
-	var summary *runner.SummaryConfig
-	if a.summaryFn != nil {
-		summary = &runner.SummaryConfig{Threshold: a.summaryThreshold, Summarize: a.summaryFn}
-	}
+	spill, summary := a.outputPolicyConfigs()
 	toolConfig := runner.ToolConfig{
 		DefaultRetries:      a.toolRetries,
 		DefaultTimeout:      a.toolTimeout,

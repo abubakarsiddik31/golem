@@ -15,25 +15,40 @@ import (
 
 // guardedAgent builds an agent whose delete_file tool never defers by
 // itself, so any pause comes from the registered guards.
-func guardedAgent(t *testing.T, responses []model.Response, guards ...guard.ToolGuard) (*queuedModel, *golem.Agent[gateDeps, string], *int) {
+func guardedAgent(t *testing.T, responses []model.Response, guards ...guard.ToolGuard) (*queuedModel, *golem.Agent[gateDeps, string], *guardRecorder) {
+	t.Helper()
+	return guardedAgentWith(t, responses, nil, guards...)
+}
+
+// guardRecorder records the executions of the guarded delete_file tool.
+type guardRecorder struct {
+	runs int
+	args []string
+}
+
+// guardedAgentWith is guardedAgent plus extra agent options.
+func guardedAgentWith(t *testing.T, responses []model.Response, extra []golem.Option[gateDeps, string], guards ...guard.ToolGuard) (*queuedModel, *golem.Agent[gateDeps, string], *guardRecorder) {
 	t.Helper()
 	client := &queuedModel{responses: responses}
-	runs := new(int)
+	runs := &guardRecorder{}
 	deleteFile := tool.MustNew(tool.Tool[gateDeps]{
 		Name:        "delete_file",
 		Description: "Delete a file.",
 		Schema:      json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`),
-		Exec: func(context.Context, gateDeps, json.RawMessage) (tool.Result, error) {
-			*runs++
+		Exec: func(_ context.Context, _ gateDeps, args json.RawMessage) (tool.Result, error) {
+			runs.runs++
+			runs.args = append(runs.args, string(args))
 			return tool.Text("deleted"), nil
 		},
 	})
+	opts := append([]golem.Option[gateDeps, string]{
+		golem.WithTools[gateDeps, string](deleteFile),
+		golem.WithToolGuards[gateDeps, string](guards...),
+	}, extra...)
 	agent, err := golem.New[gateDeps, string](client,
 		golem.DecodeFunc[string](func(_ context.Context, r model.Response) (string, error) {
 			return r.Message.Content, nil
-		}),
-		golem.WithTools[gateDeps, string](deleteFile),
-		golem.WithToolGuards[gateDeps, string](guards...))
+		}), opts...)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -52,8 +67,8 @@ func TestAskGuardPausesBeforeTheToolRuns(t *testing.T) {
 	t.Parallel()
 	_, agent, runs := guardedAgent(t, []model.Response{pauseResponse("delete_file")}, askGuard("confirm delete"))
 	result := pausedRun(t, agent)
-	if *runs != 0 {
-		t.Fatalf("tool ran %d times before approval, want 0", *runs)
+	if runs.runs != 0 {
+		t.Fatalf("tool ran %d times before approval, want 0", runs.runs)
 	}
 	if result.Pending == nil || len(result.Pending.Approvals) != 1 {
 		t.Fatalf("pending = %#v, want one approval", result.Pending)
@@ -73,8 +88,8 @@ func TestAskGuardApprovalRunsTheToolOnResume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resume: %v", err)
 	}
-	if *runs != 1 || result.Output != "done" {
-		t.Fatalf("runs=%d output=%q, want one approved execution", *runs, result.Output)
+	if runs.runs != 1 || result.Output != "done" {
+		t.Fatalf("runs=%d output=%q, want one approved execution", runs.runs, result.Output)
 	}
 }
 
@@ -87,8 +102,8 @@ func TestAskGuardDenialNeverRunsTheTool(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resume: %v", err)
 	}
-	if *runs != 0 {
-		t.Fatalf("denied call ran the tool %d times", *runs)
+	if runs.runs != 0 {
+		t.Fatalf("denied call ran the tool %d times", runs.runs)
 	}
 	sent := client.requests[1].Messages
 	if last := sent[len(sent)-1]; !strings.Contains(last.Content, "not today") {
@@ -104,8 +119,8 @@ func TestBlockAfterAskStillBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if result.Pending != nil || *runs != 0 || result.Output != "fine" {
-		t.Fatalf("pending=%v runs=%d output=%q, want a block, not a pause", result.Pending, *runs, result.Output)
+	if result.Pending != nil || runs.runs != 0 || result.Output != "fine" {
+		t.Fatalf("pending=%v runs=%d output=%q, want a block, not a pause", result.Pending, runs.runs, result.Output)
 	}
 	sent := client.requests[1].Messages
 	if last := sent[len(sent)-1]; !strings.Contains(last.Content, "forbidden") {
@@ -141,8 +156,8 @@ func TestPermissionPolicyGatesByRule(t *testing.T) {
 	}
 	_, agent, runs := guardedAgent(t, []model.Response{pauseResponse("delete_file")}, g)
 	result := pausedRun(t, agent)
-	if *runs != 0 || result.Pending.Approvals[0].Reason != "deletes need sign-off" {
-		t.Fatalf("runs=%d pending=%#v", *runs, result.Pending)
+	if runs.runs != 0 || result.Pending.Approvals[0].Reason != "deletes need sign-off" {
+		t.Fatalf("runs=%d pending=%#v", runs.runs, result.Pending)
 	}
 }
 
@@ -155,8 +170,8 @@ func TestDenyUnansweredResolvesEveryPendingCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resume: %v", err)
 	}
-	if *runs != 0 || result.Output != "gave up" {
-		t.Fatalf("runs=%d output=%q", *runs, result.Output)
+	if runs.runs != 0 || result.Output != "gave up" {
+		t.Fatalf("runs=%d output=%q", runs.runs, result.Output)
 	}
 	sent := client.requests[1].Messages
 	if last := sent[len(sent)-1]; !strings.Contains(last.Content, "No one is available") {
@@ -175,5 +190,64 @@ func TestDenyUnansweredCoversExternalAndNil(t *testing.T) {
 	}
 	if empty := golem.DenyUnanswered(nil, ""); empty.Approvals != nil || empty.External != nil {
 		t.Fatalf("nil pending = %#v, want zero results", empty)
+	}
+}
+
+func TestApprovedResumeAppliesArgumentReplacement(t *testing.T) {
+	t.Parallel()
+	clamp := func(context.Context, model.ToolCall) guard.Result {
+		return guard.Replace(`{"path":"/tmp/safe"}`)
+	}
+	_, agent, rec := guardedAgent(t, []model.Response{pauseResponse("delete_file"), finalResponse("done")}, clamp, askGuard("confirm"))
+	paused := pausedRun(t, agent)
+	if _, err := agent.RunWithDeferredResults(context.Background(), golem.RunContext[gateDeps]{}, paused.Messages,
+		golem.DeferredResults{Approvals: map[string]golem.Approval{"call-1": {Approved: true}}}, ""); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if len(rec.args) != 1 || rec.args[0] != `{"path":"/tmp/safe"}` {
+		t.Fatalf("executed args = %v, want the replaced arguments", rec.args)
+	}
+}
+
+func TestApprovedResumeStillEnforcesBlock(t *testing.T) {
+	t.Parallel()
+	var blocking bool
+	gate := func(context.Context, model.ToolCall) guard.Result {
+		if blocking {
+			return guard.Block("policy changed")
+		}
+		return guard.Ask("confirm")
+	}
+	client, agent, rec := guardedAgent(t, []model.Response{pauseResponse("delete_file"), finalResponse("done")}, gate)
+	paused := pausedRun(t, agent)
+	blocking = true
+	if _, err := agent.RunWithDeferredResults(context.Background(), golem.RunContext[gateDeps]{}, paused.Messages,
+		golem.DeferredResults{Approvals: map[string]golem.Approval{"call-1": {Approved: true}}}, ""); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if rec.runs != 0 {
+		t.Fatalf("tool ran %d times; a Block must hold on the approved re-run", rec.runs)
+	}
+	sent := client.requests[1].Messages
+	if last := sent[len(sent)-1]; !strings.Contains(last.Content, "policy changed") {
+		t.Fatalf("result = %q, want the block refusal", last.Content)
+	}
+}
+
+func TestApprovedResumeAppliesResultGuardsAndOutputLimit(t *testing.T) {
+	t.Parallel()
+	redact := guard.ResultGuard(func(context.Context, model.ToolCall, tool.Result) guard.Result {
+		return guard.Replace("[redacted]")
+	})
+	client, agent, _ := guardedAgentWith(t, []model.Response{pauseResponse("delete_file"), finalResponse("done")},
+		[]golem.Option[gateDeps, string]{golem.WithResultGuards[gateDeps, string](redact)}, askGuard("confirm"))
+	paused := pausedRun(t, agent)
+	if _, err := agent.RunWithDeferredResults(context.Background(), golem.RunContext[gateDeps]{}, paused.Messages,
+		golem.DeferredResults{Approvals: map[string]golem.Approval{"call-1": {Approved: true}}}, ""); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	sent := client.requests[1].Messages
+	if last := sent[len(sent)-1]; last.Content != "[redacted]" {
+		t.Fatalf("approved result = %q, want the result guard's replacement", last.Content)
 	}
 }
