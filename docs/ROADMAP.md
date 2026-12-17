@@ -7,7 +7,7 @@ and contract tests, per the contributor rules in
 
 ## Where we are
 
-v1.3.0 is the current release: the compatibility promise is ADR 0041 —
+v1.4.0 is the current release: the compatibility promise is ADR 0041 —
 SemVer, additive-only below v2 — and
 every pre-freeze and parity item has landed. In-tool run cancellation
 cleanly stops a
@@ -152,7 +152,7 @@ documented and removed only at v2, `apidiff` between the last v1 tag
 and every release — and the v1 criteria are met: documentation
 complete (40 guides), no known provider gaps, MCP shipped, and the
 public surface reviewed through the parity series itself. v1.0.0
-shipped on 2026-10-25; v1.1.0, v1.2.0, and v1.3.0 are its additive
+shipped on 2026-10-25; v1.1.0 through v1.4.0 are its additive
 minors.
 
 ## Shipped in v1.1.0
@@ -194,12 +194,12 @@ minors.
 - **Smaller additions.** `golem.DecodeText` and the
   `examples/cli-assistant` program.
 
-## Landed since v1.3.0 (heading to v1.4)
+## Shipped in v1.4.0
 
 An agent-security and agentic-control series, picked from a parity pass
 against Pydantic AI and current agent-security guidance (OWASP's agentic
 and MCP top lists). Each item shipped as its own PR with a guide, an
-offline example, and contract tests; none is released yet.
+offline example, and contract tests.
 
 - **Permission policy.** `package permission` and the `guard.Ask`
   verdict gate tools by rule, pausing for approval through the deferred

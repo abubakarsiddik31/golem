@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v1.4.0 — 2026-12-17
+
+The fourth additive post-v1 minor, and a security and control release.
+`apidiff` passes against v1.2.0; no existing exported API changed
+incompatibly. It adds rule-based tool permissions with approval pauses,
+MCP tool descriptor pinning against "rug pulls", scanning of skills
+before they reach the catalog, graceful wrap-up at a usage limit, and
+completion checks that send a false claim back to the model. Two bugs
+are fixed: result guard replacements now reach the model, and usage
+limits are enforced after each model response, as documented.
+
 ### Added
 
 - **Completion checks.** `golem.WithOutputCheck` verifies a decoded output
