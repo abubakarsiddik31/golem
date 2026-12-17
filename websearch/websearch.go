@@ -3,9 +3,9 @@
 // read, usually followed by webfetch on a chosen URL.
 //
 // The zero Config uses DuckDuckGo's HTML endpoint, which needs no API
-// key. Applications with a different provider implement Backend and pass
-// it in; the tool never reads credentials or configuration from the
-// environment.
+// key. Set Config.Backend to a self-hosted SearXNG instance or your
+// own Backend. The tool never reads credentials or configuration from
+// the environment.
 //
 // The tool is an ordinary tool.Tool[Deps]: it composes with any agent
 // dependency type and every agent option. Its name, description, and
@@ -109,12 +109,12 @@ type Config struct {
 	UserAgent string
 }
 
-// StatusError reports a completed DuckDuckGo request whose HTTP status
+// StatusError reports a completed search request whose HTTP status
 // was outside 2xx.
 type StatusError struct {
 	// StatusCode is the HTTP status the server returned.
 	StatusCode int
-	// URL is the requested search URL.
+	// URL is the search endpoint. SearXNG omits the query string.
 	URL string
 }
 
