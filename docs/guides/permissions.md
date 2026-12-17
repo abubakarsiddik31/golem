@@ -44,9 +44,11 @@ An Ask is the new `guard.Ask` verdict: the run ends with
 itself, and you resume with `Agent.RunWithDeferredResults`. Approving
 executes the tool; denying hands the model your reason. An Ask does not
 end the guard chain: a Block registered after it still wins, so a call a
-later guard refuses never pauses. An approved call executes without
-running the guards again, so keep the decision in the policy, not in
-guard-side state.
+later guard refuses never pauses. An approved call runs through
+the guards again with Asks ignored, then executes, then passes the
+result guards and output limits like any call: an argument rewrite or a
+Block still holds after approval, and the guard that decided the Ask
+runs a second time, so keep it a pure function of the call.
 
 For a run nobody attends — a batch job, a scheduled agent —
 `golem.DenyUnanswered(result.Pending, reason)` builds a

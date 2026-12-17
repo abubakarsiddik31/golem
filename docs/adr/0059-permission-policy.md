@@ -22,9 +22,13 @@ deferral (`*tool.Deferred` of kind approval) and the chain continues, so
 a later Block still refuses the call. At the input, result, and output
 boundaries an Ask is an invalid verdict and blocks, as every unknown
 verdict does. The runner already turns a deferral error into a pending
-call, so pause, resume, events, and denial reuse the ADR 0018 path with
-no new loop code. An approved call executes without re-running guards,
-as before.
+call, so pause, resume, events, and denial reuse the ADR 0018 path. An
+approved resume now executes through the same guard chain and output
+policy as a first execution — tool-call guards with Asks ignored, result
+guards, the output limit, spill, and summary — so an argument rewrite or
+Block still holds after approval and approved output is screened. This
+also covers tools that defer themselves; previously an approved re-run
+skipped every guard.
 
 **Policy package.** `package permission` adds `Policy`, `Rule`, and
 `Decision` (`Ask` zero, `Allow`, `Deny`). Rules match a `path.Match`
