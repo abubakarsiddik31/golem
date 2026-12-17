@@ -3,9 +3,8 @@
 // read, usually followed by webfetch on a chosen URL.
 //
 // The zero Config uses DuckDuckGo's HTML endpoint, which needs no API
-// key. Applications with a different provider implement Backend and pass
-// it in; the tool never reads credentials or configuration from the
-// environment.
+// key. Applications can pass Tavily or another Backend. The tool never
+// reads credentials or configuration from the environment.
 //
 // The tool is an ordinary tool.Tool[Deps]: it composes with any agent
 // dependency type and every agent option. Its name, description, and
@@ -47,7 +46,7 @@ const (
 	// DefaultUserAgent identifies the searcher when Config.UserAgent is
 	// empty.
 	DefaultUserAgent = "Mozilla/5.0 (compatible; golem-websearch/1.0; +https://github.com/abubakarsiddik31/golem)"
-	// maxBodyBytes bounds the HTML a backend response may carry.
+	// maxBodyBytes bounds the data a backend response may carry.
 	maxBodyBytes int64 = 2 << 20 // 2 MiB
 )
 
@@ -109,7 +108,7 @@ type Config struct {
 	UserAgent string
 }
 
-// StatusError reports a completed DuckDuckGo request whose HTTP status
+// StatusError reports a completed search request whose HTTP status
 // was outside 2xx.
 type StatusError struct {
 	// StatusCode is the HTTP status the server returned.
@@ -119,7 +118,7 @@ type StatusError struct {
 }
 
 func (e *StatusError) Error() string {
-	return fmt.Sprintf("websearch: GET %s: status %d %s", e.URL, e.StatusCode, http.StatusText(e.StatusCode))
+	return fmt.Sprintf("websearch: %s: status %d %s", e.URL, e.StatusCode, http.StatusText(e.StatusCode))
 }
 
 // searcher holds the resolved configuration behind the tool's exec.

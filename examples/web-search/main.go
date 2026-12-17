@@ -1,12 +1,13 @@
 // Command web-search gives an agent the web_search tool and runs it
-// offline against a fake backend; a real run uses the keyless DuckDuckGo
-// default or the application's own Backend.
+// offline against a fake backend. Pass -tavily for a live search.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
+	"os"
 
 	"github.com/abubakarsiddik31/golem"
 	"github.com/abubakarsiddik31/golem/model"
@@ -24,7 +25,18 @@ func (backend) Search(_ context.Context, query string, _ int) ([]websearch.Resul
 }
 
 func main() {
-	search := websearch.MustNew[struct{}](websearch.Config{Backend: backend{}})
+	live := flag.Bool("tavily", false, "use Tavily instead of the offline example")
+	flag.Parse()
+	var source websearch.Backend = backend{}
+	if *live {
+		key := os.Getenv("TAVILY_API_KEY")
+		if key == "" {
+			fmt.Println("Set TAVILY_API_KEY to run the Tavily example.")
+			return
+		}
+		source = &websearch.Tavily{APIKey: key}
+	}
+	search := websearch.MustNew[struct{}](websearch.Config{Backend: source})
 
 	client := testmodel.New().Respond(
 		model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{
@@ -32,7 +44,7 @@ func main() {
 			Name: websearch.ToolName,
 			Args: json.RawMessage(`{"query":"Go agent frameworks","limit":2}`),
 		}}}},
-		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Two results found; the overview is the place to start."}},
+		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Search complete."}},
 	)
 	agent, err := golem.New[struct{}, string](client,
 		golem.DecodeText(),
