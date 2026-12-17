@@ -61,6 +61,7 @@ type Agent[Deps any, Output any] struct {
 	maxAttempts        int
 	retryBackoff       func(attempt int) time.Duration
 	outputRetries      int
+	outputChecks       []func(context.Context, RunContext[Deps], Output) error
 	toolRetries        int
 	toolTimeout        time.Duration
 	toolOutputLimit    int
@@ -231,6 +232,27 @@ func WithRetryBackoff[Deps any, Output any](backoff func(attempt int) time.Durat
 func WithOutputRetries[Deps any, Output any](retries int) Option[Deps, Output] {
 	return func(agent *Agent[Deps, Output]) {
 		agent.outputRetries = retries
+	}
+}
+
+// WithOutputCheck registers a completion check that runs on every decoded
+// output before the run returns it — the place to verify what the model
+// claims against the world: run the tests, resolve the cited IDs, query
+// the record it says it created. The check receives the run's RunContext,
+// so it reaches the same dependencies the tools use.
+//
+// A check rejects the output by returning an error wrapping
+// *model.ModelRetry; the reason goes back to the model as a user message
+// and the run asks again, up to WithOutputRetries rounds (0 by default,
+// so enable both). Any other error fails the run at the decode stage, and
+// a nil result accepts. Checks run in registration order and the first
+// rejection wins. A check runs only on outputs the decoder accepted and
+// the output guards passed — not on a guard's refusal — and it can run
+// again on each correction round, so keep it idempotent. A nil check
+// fails New.
+func WithOutputCheck[Deps any, Output any](check func(ctx context.Context, runCtx RunContext[Deps], output Output) error) Option[Deps, Output] {
+	return func(agent *Agent[Deps, Output]) {
+		agent.outputChecks = append(agent.outputChecks, check)
 	}
 }
 
@@ -731,6 +753,11 @@ func New[Deps any, Output any](
 	}
 	if agent.toolRetries < 0 {
 		return nil, fmt.Errorf("golem: tool retries must not be negative, got %d", agent.toolRetries)
+	}
+	for i, check := range agent.outputChecks {
+		if check == nil {
+			return nil, fmt.Errorf("golem: output check %d is nil", i)
+		}
 	}
 	for i, guard := range agent.inputGuards {
 		if guard == nil {
@@ -1306,6 +1333,13 @@ func (a *Agent[Deps, Output]) runLoop(ctx context.Context, runCtx RunContext[Dep
 		}
 
 		output, err := a.decoder.Decode(ctx, outcome.Response)
+		if err == nil {
+			for _, check := range a.outputChecks {
+				if err = check(ctx, runCtx, output); err != nil {
+					break
+				}
+			}
+		}
 		if err == nil {
 			return Result[Output]{Output: output, Messages: a.closeOutputCall(outcome.Messages, outcome.Response),
 				Usage: usage, FinishReason: outcome.FinishReason, WrappedUp: outcome.WrappedUp,
