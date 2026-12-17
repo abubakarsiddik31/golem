@@ -103,7 +103,7 @@ if result.Pending != nil {
 - A policy is a checkpoint on what the model asks for, not isolation. An
   allowed tool runs with the process's full authority, and a rule on
   arguments is only as strong as the parsing in `When`. Keep authorizing
-  actions inside the tool, as the [threat model](../../THREAT_MODEL.md)
+  actions inside the tool, as the threat model (`THREAT_MODEL.md`)
   asks.
 - `When` receives model-produced JSON. Make an Allow rule return false,
   and a Deny or Ask rule return true, when the arguments do not parse.
@@ -114,4 +114,4 @@ if result.Pending != nil {
 - Remembering a past approval ("allow this tool for the rest of the
   session") is application state: apply it by swapping the policy or
   adding an Allow rule before the resumed run.
-- Decision record: [ADR 0059](../adr/0059-permission-policy.md).
+- Decision record: ADR 0059.
