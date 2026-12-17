@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- **Permission policy.** `package permission` turns allow, ask, and deny
+  rules over tool names and arguments into a tool guard. A new
+  `guard.Ask` verdict pauses the run for approval before the tool runs,
+  through the existing deferred-tool resume path, and a later Block still
+  wins. `golem.DenyUnanswered` resolves every pending call of an
+  unattended run with a readable refusal (ADR 0059).
+
 ## v1.3.0 — 2026-12-10
 
 The third additive post-v1 minor. `apidiff` passes against v1.2.0; no

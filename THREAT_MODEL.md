@@ -125,6 +125,10 @@ Golem's controls on this path shape behavior; none isolates:
   commands, operators, and interactive executables before any process
   starts. A command filter is not process isolation: an allowlist's
   executables still run with the process's full OS authority.
+- **Permission policy** (`permission` package, ADR 0059) decides allow, ask,
+  or deny by tool name and arguments, and an ask pauses the run for approval.
+  It checks what the model requests; an allowed tool still runs with the
+  process's authority.
 - **Deferred approval** (`tool.Deferred`, `tool.CallApproved`) pauses an
   action until the application relays a decision. It protects only the
   operations the tool actually gates: an unguarded code path in the same

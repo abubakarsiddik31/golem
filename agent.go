@@ -356,7 +356,11 @@ func WithInputGuards[Deps any, Output any](guards ...guard.InputGuard) Option[De
 // guards and the tool see the replacement), Retry delivers the reason
 // as the call's rejection within the WithToolRetries budget, and Block
 // skips execution — the model reads a synthetic refusal where it
-// expected the tool's output and can route around it. A guard-blocked
+// expected the tool's output and can route around it. Ask pauses the
+// run for approval before the tool executes, like a tool that defers
+// itself (see RunWithDeferredResults); an approved call executes
+// without running the guards again, and a Block later in the chain
+// still wins over an earlier Ask. A guard-blocked
 // call never executes and does not count toward the run's tool-call
 // activity, but it emits its start and end events like any call. Nil
 // guards fail New.
