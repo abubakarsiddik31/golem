@@ -194,8 +194,38 @@ minors.
 - **Smaller additions.** `golem.DecodeText` and the
   `examples/cli-assistant` program.
 
-## After v1.3 — additive minors
+## Landed since v1.3.0 (heading to v1.4)
 
+An agent-security and agentic-control series, picked from a parity pass
+against Pydantic AI and current agent-security guidance (OWASP's agentic
+and MCP top lists). Each item shipped as its own PR with a guide, an
+offline example, and contract tests; none is released yet.
+
+- **Permission policy.** `package permission` and the `guard.Ask`
+  verdict gate tools by rule, pausing for approval through the deferred
+  path; `golem.DenyUnanswered` resolves unattended pauses (ADR 0059).
+  Also fixed: a result guard's `Replace` now reaches the model.
+- **MCP tool descriptor pinning.** `mcp.AsToolsWithPolicy` allowlists
+  tools, pins descriptor fingerprints against rug pulls, and runs an
+  application inspector (ADR 0060).
+- **Skill scanning.** `skills.Config.Scanner` keeps flagged skills out
+  of the catalog (ADR 0061).
+- **Usage-limit wrap-up.** Limits are now enforced per turn as
+  documented, and `golem.WithWrapUp` answers a crossed bound with a
+  final turn instead of failing (ADR 0062).
+- **Completion checks.** `golem.WithOutputCheck` verifies an output
+  against application state and loops a rejection back to the model.
+
+## After v1.4 — additive minors
+
+- **Sandbox port for command execution**, so shell and code tools can
+  run behind an isolation boundary the application supplies.
+- **Guard detectors**: ready-made PII, secret, and injection detectors
+  built on the guard seams, if applications keep re-implementing them.
+- **Step checkpoints** for resuming a run mid-loop after a crash,
+  beyond today's partial-evidence resume.
+- **Batch execution** over many inputs with shared limits.
+- **AG-UI streaming** as an event surface for agent front ends.
 - **Stream retry beyond the first fragment**, only if usage demands a
   replay-safe design; today streamed turns are single-attempt by
   design.
