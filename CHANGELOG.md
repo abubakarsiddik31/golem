@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Skill scanning.** `skills.Config.Scanner` checks every skill's name,
+  description, and body before the catalog is built and leaves a flagged
+  skill out; `OnRejected` reports each one (ADR 0061).
 - **MCP tool descriptor pinning.** `mcp.AsToolsWithPolicy` exposes only
   allowlisted tools and fails closed when a descriptor no longer matches
   its recorded fingerprint (`ToolInfo.Fingerprint`, `mcp.Pins`,
