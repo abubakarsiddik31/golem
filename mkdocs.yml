@@ -57,6 +57,7 @@ nav:
   - File read: file-read.md
   - Command execution: command-execution.md
   - Guardrails: guardrails.md
+  - Permissions: permissions.md
   - PDF extract: pdf-extract.md
   - Document extract: doc-extract.md
   - Agent skills: skills.md

@@ -350,3 +350,33 @@ func TestNilGuardFailsNew(t *testing.T) {
 		}
 	}
 }
+
+func TestResultGuardReplaceReachesTheModel(t *testing.T) {
+	echo := &echoTool{}
+	client := testmodel.New().Respond(
+		model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{
+			{ID: "c1", Name: "echo", Args: json.RawMessage(`{"command":"SECRET x"}`)},
+		}}},
+		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: `"done"`}})
+	agent, err := golem.New[struct{}, string](client,
+		golem.DecodeJSON[string](),
+		golem.WithTools[struct{}, string](echo.tool()),
+		golem.WithResultGuards[struct{}, string](func(_ context.Context, _ model.ToolCall, result tool.Result) guard.Result {
+			return guard.Replace(strings.ReplaceAll(result.Text, "SECRET", "[redacted]"))
+		}))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	result, err := agent.Run(context.Background(), golem.RunContext[struct{}]{}, "go")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	for _, message := range result.Messages {
+		if message.Role != model.RoleTool {
+			continue
+		}
+		if strings.Contains(message.Content, "SECRET") || !strings.Contains(message.Content, "[redacted]") {
+			t.Fatalf("tool message = %q; want the replaced text", message.Content)
+		}
+	}
+}
