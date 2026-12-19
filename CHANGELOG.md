@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- `websearch.StatusError` omits the query string, fragment and credentials
+  from `URL`. Its message no longer prefixes the URL with `GET`. Use
+  `errors.As` and `StatusCode` to identify HTTP failures.
+
 ## v1.4.0 — 2026-12-17
 
 The fourth additive post-v1 minor, and a security and control release.

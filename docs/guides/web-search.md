@@ -21,11 +21,16 @@ list of `Result{Title, URL, Snippet}` values rendered as text. An empty
 result set becomes `No results.`.
 
 The zero `websearch.Config` uses DuckDuckGo's HTML endpoint, which needs
-no API key. `Config.Backend` replaces it with any implementation of the
-one-method `websearch.Backend` port — Brave, Tavily, SearXNG, an
-internal search service — and the tool never reads credentials from the
-environment. The package ships no other backend, so provider keys and
-their request shapes stay application-side.
+no API key. Set `Config.Backend` to `&websearch.Tavily{APIKey: key}` or your
+own implementation of `websearch.Backend`. The tool never reads credentials
+from the environment.
+
+Tavily sends a JSON POST to the [search endpoint](https://docs.tavily.com/documentation/api-reference/endpoint/search)
+with the query and maximum result count. It sends the key as a bearer token
+and maps each result's content excerpt to `Snippet`. Set the client, timeout,
+user agent or a trusted endpoint override on the backend itself.
+The backend skips results without a URL. If a title is missing, the
+tool displays the URL in its place. A response over 2 MiB fails the search.
 
 `Config.MaxResults` (default 5, at most 20) caps both the backend and
 the model's requested limit; a larger `limit` is clamped. Bad model
@@ -51,6 +56,10 @@ agent, err := golem.New[struct{}, string](client, decoder,
 )
 ```
 
+Run `go run ./examples/web-search` for the offline example. To make a live
+search, set `TAVILY_API_KEY` and run `go run ./examples/web-search -tavily`.
+The model is still scripted. Only the search uses the network.
+
 ## API surface
 
 - `websearch.New[Deps](websearch.Config) (tool.Tool[Deps], error)` and `websearch.MustNew[Deps]`
@@ -58,14 +67,16 @@ agent, err := golem.New[struct{}, string](client, decoder,
 - `websearch.Backend` — `Search(ctx, query, limit) ([]Result, error)`
 - `websearch.Result{Title, URL, Snippet}`
 - `websearch.DuckDuckGo{Client, Timeout, UserAgent, Endpoint}` — the keyless backend
-- `websearch.StatusError` — a completed DuckDuckGo request outside 2xx
+- `websearch.Tavily{APIKey, Client, Endpoint, Timeout, UserAgent}` — the Tavily API backend
+- `websearch.StatusError` — a completed search request outside 2xx.
+  Its URL omits the query string, fragment and credentials.
 - Constants: `ToolName`, `ToolDescription`, `DefaultMaxResults`, `MaxResultsLimit`, `DefaultTimeout`, `DefaultUserAgent`
 
 ## Gotchas
 
 - The DuckDuckGo backend parses HTML, not an API. Markup changes and
   rate limiting are outside Golem's control; production deployments that
-  depend on search should implement `Backend` against a stable provider.
+  depend on search can use an API backend such as Tavily.
 - Follow the provider's terms and set a descriptive `UserAgent`. The
   default names Golem; a custom one should identify your application.
 - Search snippets are untrusted web content. Treat them as data, not
