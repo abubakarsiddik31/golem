@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -33,16 +34,40 @@ func TestSearXNGSearch(t *testing.T) {
 	}
 }
 
-func TestSearXNGDisabledJSON(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "private body", http.StatusForbidden)
+func TestSearXNGUsesOnePageAndSkipsMissingURLs(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) > 1 {
+			http.Error(w, "unexpected page request", http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"results":[{"title":"No URL"},{"url":""},{"url":"https://example.org"}]}`))
 	}))
 	defer server.Close()
 	backend := &SearXNG{BaseURL: server.URL}
+	got, err := backend.Search(t.Context(), "q", MaxResultsLimit)
+	if err != nil || len(got) != 1 || got[0] != (Result{URL: "https://example.org"}) {
+		t.Fatalf("got %#v, %v", got, err)
+	}
+}
+
+func TestSearXNGDisabledJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if user, pass, ok := r.BasicAuth(); !ok || user != "user" || pass != "pass" {
+			t.Error("missing instance credentials")
+		}
+		http.Error(w, "private body", http.StatusForbidden)
+	}))
+	defer server.Close()
+	root := strings.Replace(server.URL, "://", "://user:pass@", 1) + "/prefix/?token=private#part"
+	backend := &SearXNG{BaseURL: root}
 	_, err := backend.Search(context.Background(), "private query", 2)
 	var status *StatusError
 	if !errors.As(err, &status) || status.StatusCode != 403 || !strings.Contains(err.Error(), "search.formats") || strings.Contains(err.Error(), "private") {
 		t.Fatalf("error = %v", err)
+	}
+	if status.URL != server.URL+"/prefix/search" {
+		t.Fatalf("status URL = %q", status.URL)
 	}
 }
 

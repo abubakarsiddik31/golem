@@ -191,10 +191,14 @@ func TestDuckDuckGoSearchStatusError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := (&DuckDuckGo{Endpoint: server.URL}).Search(context.Background(), "q", 1)
+	endpoint := strings.Replace(server.URL, "://", "://user:pass@", 1) + "/prefix?token=private#part"
+	_, err := (&DuckDuckGo{Endpoint: endpoint}).Search(t.Context(), "private query", 1)
 	var status *StatusError
 	if !errors.As(err, &status) || status.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("error = %v, want StatusError 429", err)
+	}
+	if status.URL != server.URL+"/prefix" || status.Error() != "websearch: "+status.URL+": status 429 Too Many Requests" {
+		t.Fatalf("unexpected status error: %v", err)
 	}
 }
 

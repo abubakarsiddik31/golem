@@ -3,6 +3,7 @@ package websearch
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,10 +32,10 @@ var _ Backend = (*SearXNG)(nil)
 func (s *SearXNG) Search(ctx context.Context, query string, limit int) ([]Result, error) {
 	root, err := url.Parse(s.BaseURL)
 	if err != nil || root.Hostname() == "" || (root.Scheme != "https" && root.Scheme != "http") {
-		return nil, fmt.Errorf("websearch: SearXNG requires an HTTP or HTTPS BaseURL")
+		return nil, errors.New("websearch: SearXNG requires an HTTP or HTTPS BaseURL")
 	}
 	if s.Timeout < 0 {
-		return nil, fmt.Errorf("websearch: SearXNG timeout must not be negative")
+		return nil, errors.New("websearch: SearXNG timeout must not be negative")
 	}
 	if limit <= 0 {
 		return nil, nil
@@ -58,11 +59,7 @@ func (s *SearXNG) Search(ctx context.Context, query string, limit int) ([]Result
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", userAgent(s.UserAgent))
-	client := s.Client
-	if client == nil {
-		client = &http.Client{Timeout: DefaultTimeout}
-	}
-	resp, err := client.Do(req)
+	resp, err := searchClient(s.Client).Do(req)
 	if err != nil {
 		// The request URL includes the user's search text.
 		if urlErr, ok := err.(*url.Error); ok {
@@ -72,10 +69,9 @@ func (s *SearXNG) Search(ctx context.Context, query string, limit int) ([]Result
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		endpoint.RawQuery, endpoint.Fragment, endpoint.User = "", "", nil
-		status := &StatusError{StatusCode: resp.StatusCode, URL: endpoint.String()}
+		status := newStatusError(resp.StatusCode, *req.URL)
 		if resp.StatusCode == http.StatusForbidden {
-			return nil, fmt.Errorf("%w: JSON may be disabled on this SearXNG instance. Check search.formats in settings.yml", status)
+			return nil, fmt.Errorf("%w: check that search.formats in settings.yml includes json", status)
 		}
 		return nil, status
 	}
@@ -97,7 +93,7 @@ func (s *SearXNG) Search(ctx context.Context, query string, limit int) ([]Result
 		return nil, fmt.Errorf("websearch: decode SearXNG response: %w", err)
 	}
 	if data.Results == nil {
-		return nil, fmt.Errorf("websearch: missing SearXNG results array")
+		return nil, errors.New("websearch: missing SearXNG results array")
 	}
 	results := make([]Result, 0, min(limit, len(data.Results)))
 	for _, row := range data.Results {

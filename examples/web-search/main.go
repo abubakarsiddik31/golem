@@ -26,11 +26,13 @@ func (backend) Search(_ context.Context, query string, _ int) ([]websearch.Resul
 func main() {
 	root := flag.String("searxng", "", "SearXNG instance root (default: offline example)")
 	flag.Parse()
-	var myBackend websearch.Backend = backend{}
+	var source websearch.Backend = backend{}
+	answer := "Two results found; the overview is the place to start."
 	if *root != "" {
-		myBackend = &websearch.SearXNG{BaseURL: *root}
+		answer = "Search complete. See the tool output below."
+		source = &websearch.SearXNG{BaseURL: *root}
 	}
-	search := websearch.MustNew[struct{}](websearch.Config{Backend: myBackend})
+	search := websearch.MustNew[struct{}](websearch.Config{Backend: source})
 
 	client := testmodel.New().Respond(
 		model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{
@@ -38,7 +40,7 @@ func main() {
 			Name: websearch.ToolName,
 			Args: json.RawMessage(`{"query":"Go agent frameworks","limit":2}`),
 		}}}},
-		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "The search is complete. See the tool output below."}},
+		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: answer}},
 	)
 	agent, err := golem.New[struct{}, string](client,
 		golem.DecodeText(),

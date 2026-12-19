@@ -56,8 +56,14 @@ The [SearXNG search API](https://docs.searxng.org/dev/search_api.html)
 requires JSON output to be enabled. If you get HTTP 403, check that
 `search.formats` in the instance's `settings.yml` includes `json`.
 Set a custom `Client`, `Timeout` or `UserAgent` on `SearXNG` itself.
-The backend keeps the server's ranking and applies the result limit
-locally.
+Each search requests one page. The backend skips rows without a URL,
+keeps the server's ranking and applies the limit to the remaining rows.
+If the instance returns 10 usable results and `MaxResults` is 20, the
+tool returns those 10 without fetching a second page.
+
+For an authenticated proxy, supply a client configured for the proxy.
+Go sends credentials in `BaseURL` as HTTP Basic authentication. Keep
+them out of command-line arguments and use HTTPS.
 
 ## Example
 
@@ -65,7 +71,6 @@ locally.
 against a fake backend and a scripted model. Pass
 `-searxng http://localhost:8080` to run the same query against your
 instance. The model responses remain scripted.
-
 
 ```go
 search := websearch.MustNew[struct{}](websearch.Config{Backend: myBackend})
@@ -82,7 +87,8 @@ agent, err := golem.New[struct{}, string](client, decoder,
 - `websearch.Result{Title, URL, Snippet}`
 - `websearch.DuckDuckGo{Client, Timeout, UserAgent, Endpoint}` — the keyless backend
 - `websearch.SearXNG{BaseURL, Client, Timeout, UserAgent, Categories}` — self-hosted JSON search
-- `websearch.StatusError` — a completed search request outside 2xx
+- `websearch.StatusError` — a completed search request outside 2xx.
+  Its URL omits the query string, fragment and credentials.
 - Constants: `ToolName`, `ToolDescription`, `DefaultMaxResults`, `MaxResultsLimit`, `DefaultTimeout`, `DefaultUserAgent`
 
 ## Gotchas
