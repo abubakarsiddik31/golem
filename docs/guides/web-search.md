@@ -21,11 +21,9 @@ list of `Result{Title, URL, Snippet}` values rendered as text. An empty
 result set becomes `No results.`.
 
 The zero `websearch.Config` uses DuckDuckGo's HTML endpoint, which needs
-no API key. `Config.Backend` replaces it with any implementation of the
-one-method `websearch.Backend` port — Brave, Tavily, SearXNG, an
-internal search service — and the tool never reads credentials from the
-environment. The package ships no other backend, so provider keys and
-their request shapes stay application-side.
+no API key. Set `Config.Backend` to the built-in SearXNG backend or
+provide your own implementation of `websearch.Backend`. The tool never
+reads credentials from the environment.
 
 `Config.MaxResults` (default 5, at most 20) caps both the backend and
 the model's requested limit; a larger `limit` is clamped. Bad model
@@ -39,10 +37,40 @@ blocks, and bounds the response body. It parses the HTML endpoint's
 markup; the endpoint is overridable for a proxy or an offline test
 server.
 
+### Self-hosted search with SearXNG
+
+Set `BaseURL` to the instance root, including any path prefix. The
+backend appends `/search` and requests JSON. Omit `Categories` to use
+the instance defaults.
+
+```go
+search := websearch.MustNew[struct{}](websearch.Config{
+    Backend: &websearch.SearXNG{
+        BaseURL: "http://localhost:8080",
+        Categories: []string{"news", "science"},
+    },
+})
+```
+
+The [SearXNG search API](https://docs.searxng.org/dev/search_api.html)
+requires JSON output to be enabled. If you get HTTP 403, check that
+`search.formats` in the instance's `settings.yml` includes `json`.
+Set a custom `Client`, `Timeout` or `UserAgent` on `SearXNG` itself.
+Each search requests one page. The backend skips rows without a URL,
+keeps the server's ranking and applies the limit to the remaining rows.
+If the instance returns 10 usable results and `MaxResults` is 20, the
+tool returns those 10 without fetching a second page.
+
+For an authenticated proxy, supply a client configured for the proxy.
+Go sends credentials in `BaseURL` as HTTP Basic authentication. Keep
+them out of command-line arguments and use HTTPS.
+
 ## Example
 
 `examples/web-search` runs offline
-against a fake backend and a scripted model:
+against a fake backend and a scripted model. Pass
+`-searxng http://localhost:8080` to run the same query against your
+instance. The model responses remain scripted.
 
 ```go
 search := websearch.MustNew[struct{}](websearch.Config{Backend: myBackend})
@@ -58,7 +86,9 @@ agent, err := golem.New[struct{}, string](client, decoder,
 - `websearch.Backend` — `Search(ctx, query, limit) ([]Result, error)`
 - `websearch.Result{Title, URL, Snippet}`
 - `websearch.DuckDuckGo{Client, Timeout, UserAgent, Endpoint}` — the keyless backend
-- `websearch.StatusError` — a completed DuckDuckGo request outside 2xx
+- `websearch.SearXNG{BaseURL, Client, Timeout, UserAgent, Categories}` — self-hosted JSON search
+- `websearch.StatusError` — a completed search request outside 2xx.
+  Its URL omits the query string, fragment and credentials.
 - Constants: `ToolName`, `ToolDescription`, `DefaultMaxResults`, `MaxResultsLimit`, `DefaultTimeout`, `DefaultUserAgent`
 
 ## Gotchas
