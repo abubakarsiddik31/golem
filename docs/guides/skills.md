@@ -50,6 +50,17 @@ Progressive disclosure happens in two places:
    `MaxBodyBytes` (default 1 MiB); a longer body is truncated, not
    failed, with a `[skills: body truncated at N bytes]` marker.
 
+Skills are third-party instructions the model follows, so a poisoned one
+is a prompt injection with standing authority. Set `Config.Scanner` (the
+built-in `memory.NewScanner` fits) and every skill's name, description,
+and full body are scanned before the catalog is built: a flagged skill
+is left out, so the model never sees it listed and cannot load it.
+`Config.OnRejected` receives each `skills.Rejection` (the skill and its
+findings, which name a threat and rule, never the matched text) so the
+application can log it. If every skill is rejected, `New` fails. Files
+under `scripts/` or `references/` are not scanned; a scanner is pattern
+matching, not a trust boundary, so review skills you do not author.
+
 Bundled scripts and references are not executed by this tool. Point a
 `fileread` tool (or `shell`) at the skill directories when the model
 should read or run them; the returned base directory and file list tell
@@ -58,8 +69,9 @@ it where to look.
 ## Example
 
 Run `examples/skills` — offline: a temp directory laid out in the
-standard `.agents/skills` shape stands in for a skill pack and a
-scripted fake model loads one skill.
+standard `.agents/skills` shape stands in for a skill pack, a scripted
+fake model loads one skill, and a scanner keeps a poisoned second skill
+out of the catalog.
 
 ```go
 loading := skills.MustNew[struct{}](skills.Config{
@@ -73,7 +85,8 @@ agent, err := golem.New[struct{}, string](client, decoder,
 ## API surface
 
 - `skills.New[Deps](skills.Config) (tool.Tool[Deps], error)` / `skills.MustNew[Deps](skills.Config) tool.Tool[Deps]`
-- `skills.Config{Dirs []string, MaxBodyBytes int64}`
+- `skills.Config{Dirs []string, MaxBodyBytes int64, Scanner memory.ArtifactScanner, OnRejected func(Rejection)}`
+- `skills.Rejection{Skill Skill, Findings []memory.Finding}`
 - `skills.Discover(dirs []string) ([]Skill, error)` — the catalog without the tool
 - `skills.Skill{Name, Description, Compatibility, Body, Dir}`
 - `skills.ToolName`, `skills.ToolDescription` — the tool's stable identity and description preamble

@@ -41,6 +41,13 @@ const (
 	// again within the WithToolRetries budget. Retry is invalid at the
 	// other boundaries — an invalid verdict blocks (fail-closed).
 	ActionRetry
+	// Ask pauses the run for a human decision on the tool call before
+	// it executes: the call is deferred for approval with the Result's
+	// Reason as the approval prompt. Ask is valid only for tool calls;
+	// at the other boundaries it blocks (fail-closed). A later Block in
+	// the same chain still wins, so a call a guard denies never pauses
+	// for approval.
+	ActionAsk
 )
 
 // Result is a guard's verdict on one guarded value.
@@ -67,6 +74,10 @@ func Replace(text string) Result { return Result{Action: ActionReplace, Text: te
 // Retry returns a verdict that asks the model to correct tool
 // arguments.
 func Retry(reason string) Result { return Result{Action: ActionRetry, Reason: reason} }
+
+// Ask returns a verdict that pauses the run for approval of a tool
+// call, with reason as the approval prompt.
+func Ask(reason string) Result { return Result{Action: ActionAsk, Reason: reason} }
 
 // Blocked reports a guard verdict that stopped a guarded value. A
 // blocked tool call or result carries the refusal the model sees; a
@@ -123,8 +134,12 @@ func ApplyInput(ctx context.Context, guards []InputGuard, prompt string) (string
 // ApplyToolCall runs the tool-argument chain over one call and returns
 // the call to execute — possibly with replaced arguments. A nil error
 // means run it; a *model.ModelRetry is the correctable rejection the
-// retry budget governs; a *Blocked is the refusal the model reads.
+// retry budget governs; a *Blocked is the refusal the model reads; a
+// *tool.Deferred of kind approval means a guard asked for a human
+// decision. An Ask does not end the chain: later guards still run, so a
+// block after an ask wins and the call never pauses for approval.
 func ApplyToolCall(ctx context.Context, guards []ToolGuard, call model.ToolCall) (model.ToolCall, error) {
+	var asked *tool.Deferred
 	for _, guard := range guards {
 		verdict := guard(ctx, call)
 		switch verdict.Action {
@@ -135,9 +150,19 @@ func ApplyToolCall(ctx context.Context, guards []ToolGuard, call model.ToolCall)
 			return call, &Blocked{Reason: verdict.Reason}
 		case ActionRetry:
 			return call, &model.ModelRetry{Err: errors.New(verdict.Reason)}
+		case ActionAsk:
+			// An approved re-run already has its decision: the chain
+			// still runs for Replace and Block, but an Ask does not
+			// pause the call a second time.
+			if asked == nil && !tool.CallApproved(ctx) {
+				asked = &tool.Deferred{Kind: tool.DeferApproval, Reason: verdict.Reason}
+			}
 		default:
 			return call, &Blocked{Reason: fmt.Sprintf("invalid tool guard verdict: action %d blocks (fail-closed)", verdict.Action)}
 		}
+	}
+	if asked != nil {
+		return call, asked
 	}
 	return call, nil
 }

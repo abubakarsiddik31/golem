@@ -125,6 +125,10 @@ Golem's controls on this path shape behavior; none isolates:
   commands, operators, and interactive executables before any process
   starts. A command filter is not process isolation: an allowlist's
   executables still run with the process's full OS authority.
+- **Permission policy** (`permission` package, ADR 0059) decides allow, ask,
+  or deny by tool name and arguments, and an ask pauses the run for approval.
+  It checks what the model requests; an allowed tool still runs with the
+  process's authority.
 - **Deferred approval** (`tool.Deferred`, `tool.CallApproved`) pauses an
   action until the application relays a decision. It protects only the
   operations the tool actually gates: an unguarded code path in the same
@@ -159,7 +163,11 @@ MCP servers exchange tool definitions, tool arguments, and content with the
 run. Server-provided tool definitions reach the model request verbatim;
 server-provided content is untrusted and can steer the model like any
 external content. The application chooses trusted server endpoints,
-credentials, and tools, and authorizes the operations it exposes. Transport
+credentials, and tools, and authorizes the operations it exposes. A
+server can also change a tool definition after review (a rug pull):
+`mcp.AsToolsWithPolicy` pins descriptor fingerprints, allowlists tools by
+name, and runs an application inspector, failing closed on drift (ADR
+0060). Pinning detects change; it does not make a reviewed server safe. Transport
 authentication does not establish the identity of the application's own
 caller. Canonical guidance: the mcp-client guide.
 

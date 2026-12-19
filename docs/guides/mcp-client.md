@@ -172,9 +172,39 @@ before any request is sent. Converting prompt messages into a
 conversation, and deciding which resources enter context, stays with the
 application — Golem does not auto-inject either.
 
+### Pinning and vetting tools
+
+A server's tool definitions reach the model verbatim, so a server that
+swaps a harmless description for one carrying injected instructions
+after you reviewed it — a "rug pull" — steers the agent without any
+tool result being involved. `AsToolsWithPolicy` takes a `mcp.ToolPolicy`
+that checks descriptors before the model sees them:
+
+- `Allow` lists `path.Match` patterns over tool names. A tool no pattern
+  matches is dropped and never checked, so a server cannot add a tool to
+  your agent by advertising it. Empty exposes every tool.
+- `Pins` maps tool names to fingerprints. `ToolInfo.Fingerprint` is a
+  SHA-256 over the name, title, description, input and output schemas,
+  and annotations, with JSON canonicalized so key order and whitespace do
+  not matter. `Client.PinTools` (or `mcp.PinTools` over a `ListTools`
+  result) records the baseline after a person reviews the server; store it
+  in a file or configuration, since `mcp.Pins` marshals as a JSON object.
+  When `Pins` is non-nil, every exposed tool must match: a tool with no
+  pin fails as unpinned, one whose descriptor changed fails as changed.
+  An empty non-nil `Pins` therefore rejects everything.
+- `Inspect` vets each descriptor by content — for example
+  `memory.NewScanner().Scan(info.Description)` — and a non-nil error
+  rejects the tool.
+
+Violations fail closed: no tools are returned, and the error joins every
+offending tool as `*mcp.PinError` or `*mcp.InspectError`, matched with
+`errors.As`. `AsTools` is `AsToolsWithPolicy` with the zero policy.
+
 ## Example
 
-Run `examples/mcp-client` — offline: the example binary doubles as a
+Run `examples/mcp-pinning` for descriptor pinning: it pins a local
+endpoint's tools, then the server rewrites a description and the pinned
+policy and a scanner-backed `Inspect` both refuse it. Run `examples/mcp-client` — offline: the example binary doubles as a
 minimal MCP stdio server and spawns itself. Run `examples/mcp-http`
 for the streamable-HTTP transport against a local endpoint. Run
 `examples/mcp-elicitation` for the modern multi-round-trip flow: the
@@ -254,6 +284,9 @@ if errors.As(err, &unauthorized) {
 - `(*Client).ListTools(ctx) ([]ToolInfo, error)` — `ToolInfo{Name, Title, Description, InputSchema, OutputSchema, Annotations}`, `ToolAnnotations{Title, ReadOnlyHint, DestructiveHint, IdempotentHint, OpenWorldHint}`
 - `(*Client).CallTool(ctx, name, arguments) (CallResult, error)` — `CallResult{Content, StructuredContent, IsError}`, `CallResult.Text()`
 - `mcp.AsTools[Deps](ctx, *Client) ([]tool.Tool[Deps], error)`
+- `mcp.AsToolsWithPolicy[Deps](ctx, *Client, mcp.ToolPolicy) ([]tool.Tool[Deps], error)` — `ToolPolicy{Allow, Pins, Inspect}`
+- `ToolInfo.Fingerprint() string`, `mcp.Pins`, `mcp.PinTools([]ToolInfo) Pins`, `(*Client).PinTools(ctx) (Pins, error)`
+- `mcp.PinError{Tool, Pinned, Got}`, `mcp.InspectError{Tool, Err}`
 - `(*Client).ListResources(ctx) ([]Resource, error)` — `Resource{URI, Name, Title, Description, MIMEType, Size}`
 - `(*Client).ListResourceTemplates(ctx) ([]ResourceTemplate, error)` — `ResourceTemplate{URITemplate, Name, Title, Description, MIMEType}`
 - `(*Client).ReadResource(ctx, uri) ([]ResourceContent, error)` — `ResourceContent{URI, MIMEType, Text, Blob}`
@@ -295,6 +328,11 @@ if errors.As(err, &unauthorized) {
   unwraps to one. `Challenge` is zero when the response carried no Bearer
   challenge, and Golem never retries on its own — a step-up flow is your
   two calls, not one.
+- A pin proves a descriptor did not change, not that it was safe when
+  you pinned it: review the server before recording pins, and use
+  `Inspect` for content checks. Pins are checked when tools are
+  discovered, so re-run `AsToolsWithPolicy` (not just `AsTools`) when you
+  refresh the snapshot. A pattern scanner is heuristic, not a boundary.
 - `AsTools`, `ListTools`, `ListResources`, and `ListPrompts` are
   point-in-time snapshots; a server that changes them dynamically is
   re-read by calling again, not by push notification.

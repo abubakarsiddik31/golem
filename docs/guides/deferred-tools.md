@@ -52,7 +52,9 @@ Resume with `RunWithDeferredResults`, passing the paused run's
   result. A re-run that fails, or defers again, fails the resume run at
   the tool stage; a re-run that returns `&tool.Canceled` ends the resume
   run deliberately at the cancellation stage. Both happen before any
-  model call.
+  model call. The re-run passes the tool-call guards (Asks ignored),
+  result guards, and output limits like any call, so a Block or an
+  argument rewrite still applies after approval.
 - **Denied** — no re-execution; the model receives a denial message
   stating the decision and the optional reason.
 - **External** — the provided text becomes the call's tool result,

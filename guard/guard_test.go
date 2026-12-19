@@ -142,3 +142,50 @@ func TestRefusalWording(t *testing.T) {
 		t.Fatalf("Refusal empty = %q", got)
 	}
 }
+
+func TestApplyToolCallAskDefersForApproval(t *testing.T) {
+	ctx := context.Background()
+	call := model.ToolCall{ID: "c1", Name: "delete_file", Args: json.RawMessage(`{}`)}
+	ask := guard.ToolGuard(func(context.Context, model.ToolCall) guard.Result { return guard.Ask("sign-off") })
+	allow := guard.ToolGuard(func(context.Context, model.ToolCall) guard.Result { return guard.Allow() })
+	block := guard.ToolGuard(func(context.Context, model.ToolCall) guard.Result { return guard.Block("no") })
+
+	// An Ask lets later guards run, then defers for approval.
+	_, err := guard.ApplyToolCall(ctx, []guard.ToolGuard{ask, allow}, call)
+	var deferred *tool.Deferred
+	if !errors.As(err, &deferred) || deferred.Kind != tool.DeferApproval || deferred.Reason != "sign-off" {
+		t.Fatalf("ApplyToolCall = %v; want an approval deferral with the reason", err)
+	}
+	// The first Ask's reason is the one the approver sees.
+	second := guard.ToolGuard(func(context.Context, model.ToolCall) guard.Result { return guard.Ask("later") })
+	_, err = guard.ApplyToolCall(ctx, []guard.ToolGuard{ask, second}, call)
+	if !errors.As(err, &deferred) || deferred.Reason != "sign-off" {
+		t.Fatalf("ApplyToolCall = %v; want the first ask's reason", err)
+	}
+	// A block after an ask wins: the call is refused, never paused.
+	_, err = guard.ApplyToolCall(ctx, []guard.ToolGuard{ask, block}, call)
+	var blocked *guard.Blocked
+	if !errors.As(err, &blocked) || blocked.Reason != "no" {
+		t.Fatalf("ApplyToolCall = %v; want the later block to win", err)
+	}
+	if got := (&guard.Blocked{}).Error(); got != "guard: blocked" {
+		t.Fatalf("Blocked.Error() = %q", got)
+	}
+	if got := (&guard.Blocked{Reason: "x"}).Error(); got != "guard: blocked: x" {
+		t.Fatalf("Blocked.Error() = %q", got)
+	}
+}
+
+func TestAskIsInvalidOutsideToolCalls(t *testing.T) {
+	ctx := context.Background()
+	if _, blocked := guard.ApplyInput(ctx, []guard.InputGuard{func(context.Context, string) guard.Result { return guard.Ask("x") }}, "p"); blocked == nil {
+		t.Fatal("input Ask passed; want a fail-closed block")
+	}
+	if _, blocked := guard.ApplyOutput(ctx, []guard.OutputGuard{func(context.Context, string) guard.Result { return guard.Ask("x") }}, "o"); blocked == nil {
+		t.Fatal("output Ask passed; want a fail-closed block")
+	}
+	result, blocked := guard.ApplyToolResult(ctx, []guard.ResultGuard{func(context.Context, model.ToolCall, tool.Result) guard.Result { return guard.Ask("x") }}, model.ToolCall{}, tool.Text("r"))
+	if blocked == nil || result.Text == "r" {
+		t.Fatalf("result Ask = %v %v; want a fail-closed block", result, blocked)
+	}
+}

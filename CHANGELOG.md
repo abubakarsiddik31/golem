@@ -2,6 +2,62 @@
 
 ## Unreleased
 
+## v1.4.0 — 2026-12-17
+
+The fourth additive post-v1 minor, and a security and control release.
+`apidiff` passes against v1.2.0; no existing exported API changed
+incompatibly. It adds rule-based tool permissions with approval pauses,
+MCP tool descriptor pinning against "rug pulls", scanning of skills
+before they reach the catalog, graceful wrap-up at a usage limit, and
+completion checks that send a false claim back to the model. Two bugs
+are fixed: result guard replacements now reach the model, and usage
+limits are enforced after each model response, as documented.
+
+### Added
+
+- **Completion checks.** `golem.WithOutputCheck` verifies a decoded output
+  against application state with the run's dependencies and sends a
+  `ModelRetry` rejection back to the model through the output-retry loop.
+- **Wrap up at a usage limit.** `golem.WithWrapUp` answers a crossed
+  `UsageLimit` with one final model turn instead of failing, reported on
+  `Result.WrappedUp` (ADR 0062).
+- **Skill scanning.** `skills.Config.Scanner` checks every skill's name,
+  description, and body before the catalog is built and leaves a flagged
+  skill out; `OnRejected` reports each one (ADR 0061).
+- **MCP tool descriptor pinning.** `mcp.AsToolsWithPolicy` exposes only
+  allowlisted tools and fails closed when a descriptor no longer matches
+  its recorded fingerprint (`ToolInfo.Fingerprint`, `mcp.Pins`,
+  `Client.PinTools`) or an application `Inspect` function rejects it,
+  defending against tool-definition "rug pulls" (ADR 0060).
+- **Permission policy.** `package permission` turns allow, ask, and deny
+  rules over tool names and arguments into a tool guard. A new
+  `guard.Ask` verdict pauses the run for approval before the tool runs,
+  through the existing deferred-tool resume path, and a later Block still
+  wins. `golem.DenyUnanswered` resolves every pending call of an
+  unattended run with a readable refusal (ADR 0059).
+
+### Fixed
+
+- Usage limits are now enforced after each model response, as documented,
+  instead of after the whole tool loop: a run that crosses a bound stops
+  before that response's tools execute. The error and stage are unchanged.
+- **Result guard replacements.** A result guard's `Replace` verdict now
+  reaches the model; before, only a `Block` changed the tool result, so a
+  redaction guard redacted nothing the model read.
+- **Approved resume applies guards.** An approved deferred call now runs
+  the tool-call guards (Asks ignored), result guards, and output limits
+  like a first execution instead of bypassing them.
+
+## v1.3.0 — 2026-12-10
+
+The third additive post-v1 minor. `apidiff` passes against v1.2.0; no
+existing exported API changed incompatibly. This release lets a Golem
+agent serve as an MCP tool, keeps oversized tool output reachable
+instead of only truncating it, makes memory persist to files with
+protection against lost updates and flagged content, and widens loop
+detection and citations. Documentation is complete at 40 guides, every
+example runs offline, and statement coverage is 81.7%.
+
 ### Added
 
 - **Plain-text decoder.** `golem.DecodeText()` returns the response

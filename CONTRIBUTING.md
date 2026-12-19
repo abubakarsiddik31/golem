@@ -60,6 +60,21 @@ not call a live provider either.
    `feat(core): add typed agent configuration`, and commit one coherent,
    verified change at a time.
 
+## Releases
+
+Golem follows SemVer ([ADR 0041](docs/adr/0041-the-v1-freeze.md)):
+
+- **Patch** (`v1.3.1`): bug fixes and documentation corrections, with no
+  new exported API. Release one as soon as a fix merges instead of
+  holding it for the next features.
+- **Minor** (`v1.4.0`): new features and exported API.
+
+To release, move the changelog's Unreleased entries under the new
+version and date, update [docs/ROADMAP.md](docs/ROADMAP.md) for a minor,
+and run `scripts/apidiff.sh <previous-tag>`. After that change merges,
+create an annotated tag on `main` and a GitHub release from the
+changelog entry.
+
 ## Design changes
 
 New public API, package boundaries, and concurrency behavior follow the

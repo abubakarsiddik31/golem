@@ -252,7 +252,7 @@ func (a *Agent[Deps, Output]) resolvePending(ctx context.Context, runCtx RunCont
 			if !ok {
 				return nil, fmt.Errorf("golem: pending tool call %q: tool %q is not registered", call.ID, call.Name)
 			}
-			result, err := runner.ExecuteApprovedTool(ctx, declared, runCtx.Deps, call.Args, a.toolTimeout)
+			result, err := runner.ExecuteApprovedCall(ctx, declared, runCtx.Deps, call, a.approvedToolConfig())
 			if err != nil {
 				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 					return nil, classifyRunError(err, nil)
