@@ -39,6 +39,19 @@ func TestTavilySearch(t *testing.T) {
 	}
 }
 
+func TestTavilySkipsMissingURLsBeforeApplyingLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"results":[{"title":"No link"},{"url":"https://example.org","content":"Excerpt"}]}`)
+	}))
+	defer server.Close()
+
+	hits, err := (&Tavily{APIKey: "test-key", Endpoint: server.URL}).Search(t.Context(), "q", 1)
+	want := Result{URL: "https://example.org", Snippet: "Excerpt"}
+	if err != nil || len(hits) != 1 || hits[0] != want {
+		t.Fatalf("Search = %+v, %v; want [%+v]", hits, err, want)
+	}
+}
+
 func TestTavilyResponses(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -48,6 +61,7 @@ func TestTavilyResponses(t *testing.T) {
 	}{
 		{"empty", 200, `{"results":[]}`, false},
 		{"malformed", 200, `{"results":`, true},
+		{"oversized", 200, strings.Repeat(" ", int(maxBodyBytes)) + `{"results":[]}`, true},
 		{"rate limit", 429, `{"detail":"test-key"}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -59,12 +73,16 @@ func TestTavilyResponses(t *testing.T) {
 				fmt.Fprint(w, tc.body)
 			}))
 			defer server.Close()
-			hits, err := (&Tavily{APIKey: "test-key", Endpoint: server.URL}).Search(t.Context(), "q", 2)
+			endpoint := strings.Replace(server.URL, "://", "://user:pass@", 1) + "?token=private#part"
+			hits, err := (&Tavily{APIKey: "test-key", Endpoint: endpoint}).Search(t.Context(), "q", 2)
 			if (err != nil) != tc.wantErr || len(hits) != 0 {
 				t.Fatalf("Search = %v, %v", hits, err)
 			}
 			if err != nil && strings.Contains(err.Error(), "test-key") {
 				t.Fatal("credential in error")
+			}
+			if tc.name == "oversized" && !strings.Contains(err.Error(), "too large") {
+				t.Fatalf("expected response size error, got %v", err)
 			}
 			if tc.status != 200 {
 				var status *StatusError

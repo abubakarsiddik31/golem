@@ -60,17 +60,13 @@ func (t *Tavily) Search(ctx context.Context, query string, limit int) ([]Result,
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent(t.UserAgent))
 
-	client := t.Client
-	if client == nil {
-		client = &http.Client{Timeout: DefaultTimeout}
-	}
-	resp, err := client.Do(req)
+	resp, err := searchClient(t.Client).Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("websearch: Tavily request: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &StatusError{StatusCode: resp.StatusCode, URL: endpoint}
+		return nil, newStatusError(resp.StatusCode, *req.URL)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
 	if err != nil {
@@ -90,8 +86,14 @@ func (t *Tavily) Search(ctx context.Context, query string, limit int) ([]Result,
 		return nil, fmt.Errorf("websearch: decode Tavily response: %w", err)
 	}
 	results := make([]Result, 0, min(len(data.Results), limit))
-	for _, hit := range data.Results[:min(len(data.Results), limit)] {
+	for _, hit := range data.Results {
+		if hit.URL == "" {
+			continue
+		}
 		results = append(results, Result{Title: hit.Title, URL: hit.URL, Snippet: hit.Content})
+		if len(results) == limit {
+			break
+		}
 	}
 	return results, nil
 }

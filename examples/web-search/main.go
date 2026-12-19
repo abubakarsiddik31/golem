@@ -28,12 +28,14 @@ func main() {
 	live := flag.Bool("tavily", false, "use Tavily instead of the offline example")
 	flag.Parse()
 	var source websearch.Backend = backend{}
+	answer := "Two results found; the overview is the place to start."
 	if *live {
 		key := os.Getenv("TAVILY_API_KEY")
 		if key == "" {
 			fmt.Println("Set TAVILY_API_KEY to run the Tavily example.")
 			return
 		}
+		answer = "Search complete. See the tool output below."
 		source = &websearch.Tavily{APIKey: key}
 	}
 	search := websearch.MustNew[struct{}](websearch.Config{Backend: source})
@@ -44,7 +46,7 @@ func main() {
 			Name: websearch.ToolName,
 			Args: json.RawMessage(`{"query":"Go agent frameworks","limit":2}`),
 		}}}},
-		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Search complete."}},
+		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: answer}},
 	)
 	agent, err := golem.New[struct{}, string](client,
 		golem.DecodeText(),

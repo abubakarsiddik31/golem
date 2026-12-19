@@ -3,8 +3,9 @@
 // read, usually followed by webfetch on a chosen URL.
 //
 // The zero Config uses DuckDuckGo's HTML endpoint, which needs no API
-// key. Applications can pass Tavily or another Backend. The tool never
-// reads credentials or configuration from the environment.
+// key. Applications can pass a different search backend through
+// Config.Backend. The tool never reads credentials or configuration
+// from the environment.
 //
 // The tool is an ordinary tool.Tool[Deps]: it composes with any agent
 // dependency type and every agent option. Its name, description, and
@@ -113,8 +114,15 @@ type Config struct {
 type StatusError struct {
 	// StatusCode is the HTTP status the server returned.
 	StatusCode int
-	// URL is the requested search URL.
+	// URL is the request URL without the query string, fragment or credentials.
 	URL string
+}
+
+func newStatusError(code int, endpoint url.URL) *StatusError {
+	endpoint.User = nil
+	endpoint.RawQuery, endpoint.ForceQuery = "", false
+	endpoint.Fragment, endpoint.RawFragment = "", ""
+	return &StatusError{StatusCode: code, URL: endpoint.String()}
 }
 
 func (e *StatusError) Error() string {
@@ -261,10 +269,6 @@ func (d *DuckDuckGo) Search(ctx context.Context, query string, limit int) ([]Res
 	values.Set("q", query)
 	parsed.RawQuery = values.Encode()
 
-	client := d.Client
-	if client == nil {
-		client = &http.Client{Timeout: DefaultTimeout}
-	}
 	if d.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, d.Timeout)
@@ -277,19 +281,28 @@ func (d *DuckDuckGo) Search(ctx context.Context, query string, limit int) ([]Res
 	request.Header.Set("User-Agent", userAgent(d.UserAgent))
 	request.Header.Set("Accept", "text/html")
 
-	response, err := client.Do(request)
+	response, err := searchClient(d.Client).Do(request)
 	if err != nil {
 		return nil, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, &StatusError{StatusCode: response.StatusCode, URL: parsed.String()}
+		return nil, newStatusError(response.StatusCode, *request.URL)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxBodyBytes))
 	if err != nil {
 		return nil, fmt.Errorf("websearch: read response: %w", err)
 	}
 	return parseResults(string(body), limit), nil
+}
+
+func searchClient(client *http.Client) *http.Client {
+	if client != nil {
+		return client
+	}
+	// A nil Transport shares http.DefaultTransport's connection pool. Keep
+	// the timeout local without mutating a backend used by concurrent calls.
+	return &http.Client{Timeout: DefaultTimeout}
 }
 
 func userAgent(configured string) string {

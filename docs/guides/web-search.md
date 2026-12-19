@@ -29,6 +29,8 @@ Tavily sends a JSON POST to the [search endpoint](https://docs.tavily.com/docume
 with the query and maximum result count. It sends the key as a bearer token
 and maps each result's content excerpt to `Snippet`. Set the client, timeout,
 user agent or a trusted endpoint override on the backend itself.
+The backend skips results without a URL. If a title is missing, the
+tool displays the URL in its place. A response over 2 MiB fails the search.
 
 `Config.MaxResults` (default 5, at most 20) caps both the backend and
 the model's requested limit; a larger `limit` is clamped. Bad model
@@ -66,7 +68,8 @@ The model is still scripted. Only the search uses the network.
 - `websearch.Result{Title, URL, Snippet}`
 - `websearch.DuckDuckGo{Client, Timeout, UserAgent, Endpoint}` — the keyless backend
 - `websearch.Tavily{APIKey, Client, Endpoint, Timeout, UserAgent}` — the Tavily API backend
-- `websearch.StatusError` — a completed search request outside 2xx
+- `websearch.StatusError` — a completed search request outside 2xx.
+  Its URL omits the query string, fragment and credentials.
 - Constants: `ToolName`, `ToolDescription`, `DefaultMaxResults`, `MaxResultsLimit`, `DefaultTimeout`, `DefaultUserAgent`
 
 ## Gotchas
