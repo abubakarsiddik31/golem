@@ -32,6 +32,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/abubakarsiddik31/golem/memory"
 	"github.com/abubakarsiddik31/golem/model"
 	"github.com/abubakarsiddik31/golem/tool"
 )
@@ -86,6 +87,24 @@ type Config struct {
 	// failed, and ends with a truncation marker. Zero selects
 	// DefaultMaxBodyBytes; negative values fail New.
 	MaxBodyBytes int64
+	// Scanner, when non-nil, checks every discovered skill's name,
+	// description, and full body before it enters the catalog. A skill
+	// with any finding is left out, so the model never sees it listed or
+	// can load it. The built-in memory.NewScanner fits. Files a skill
+	// references under scripts/ or references/ are not scanned.
+	Scanner memory.ArtifactScanner
+	// OnRejected, when non-nil, is called synchronously from New once
+	// per skill the Scanner left out, so the application can log or
+	// surface it. Findings name a threat and rule, never the matched
+	// text.
+	OnRejected func(Rejection)
+}
+
+// Rejection reports a skill the configured Scanner left out of the
+// catalog.
+type Rejection struct {
+	Skill    Skill
+	Findings []memory.Finding
 }
 
 // Skill is one discovered and validated skill. Body is the Markdown
@@ -261,6 +280,23 @@ func New[Deps any](cfg Config) (tool.Tool[Deps], error) {
 	found, err := Discover(cfg.Dirs)
 	if err != nil {
 		return tool.Tool[Deps]{}, err
+	}
+	if cfg.Scanner != nil {
+		kept := found[:0:0]
+		for _, skill := range found {
+			findings := cfg.Scanner.Scan(strings.Join([]string{skill.Name, skill.Description, skill.Body}, "\n"))
+			if len(findings) == 0 {
+				kept = append(kept, skill)
+				continue
+			}
+			if cfg.OnRejected != nil {
+				cfg.OnRejected(Rejection{Skill: skill, Findings: findings})
+			}
+		}
+		if len(kept) == 0 {
+			return tool.Tool[Deps]{}, fmt.Errorf("skills: every discovered skill was rejected by the scanner")
+		}
+		found = kept
 	}
 	byName := make(map[string]Skill, len(found))
 	for _, skill := range found {

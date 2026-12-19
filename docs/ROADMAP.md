@@ -7,8 +7,8 @@ and contract tests, per the contributor rules in
 
 ## Where we are
 
-v1.1.0 is released: the compatibility promise is ADR 0041 — SemVer,
-additive-only below v2 — and
+v1.4.0 is the current release: the compatibility promise is ADR 0041 —
+SemVer, additive-only below v2 — and
 every pre-freeze and parity item has landed. In-tool run cancellation
 cleanly stops a
 run with evidence on `RunError.Partial`; `golem.SanitizeHistory`
@@ -150,9 +150,10 @@ The series is closed and the freeze is written: ADR 0041 records the
 compatibility promise — SemVer, additive-only below v2, deprecations
 documented and removed only at v2, `apidiff` between the last v1 tag
 and every release — and the v1 criteria are met: documentation
-complete (39 guides), no known provider gaps, MCP shipped, and the
+complete (40 guides), no known provider gaps, MCP shipped, and the
 public surface reviewed through the parity series itself. v1.0.0
-shipped on 2026-10-25; v1.1.0 and v1.2.0 are its additive minors.
+shipped on 2026-10-25; v1.1.0 through v1.4.0 are its additive
+minors.
 
 ## Shipped in v1.1.0
 
@@ -180,19 +181,61 @@ shipped on 2026-10-25; v1.1.0 and v1.2.0 are its additive minors.
 - **Provider citations.** `model.Message.Citations` plus opt-in
   Anthropic document citations (ADR 0052).
 
-## After v1.2 — additive minors
+## Shipped in v1.3.0
 
+- **MCP server mode.** `package mcpserver` (ADR 0053).
+- **Tool output spill and summarization.** `golem.WithToolOutputSpill`
+  and `golem.WithToolOutputSummary` (ADR 0054).
+- **Citation breadth.** Bedrock, Gemini, and OpenAI-compatible
+  citations (ADR 0055).
+- **Loop detection breadth.** `golem.WithLoopPolicy` (ADR 0056).
+- **Persistent memory.** `memory.FileStore` and compare-and-swap writes
+  (ADR 0057), plus write metadata and artifact scanning (ADR 0058).
+- **Smaller additions.** `golem.DecodeText` and the
+  `examples/cli-assistant` program.
+
+## Shipped in v1.4.0
+
+An agent-security and agentic-control series, picked from a parity pass
+against Pydantic AI and current agent-security guidance (OWASP's agentic
+and MCP top lists). Each item shipped as its own PR with a guide, an
+offline example, and contract tests.
+
+- **Permission policy.** `package permission` and the `guard.Ask`
+  verdict gate tools by rule, pausing for approval through the deferred
+  path; `golem.DenyUnanswered` resolves unattended pauses (ADR 0059).
+  Also fixed: a result guard's `Replace` now reaches the model.
+- **MCP tool descriptor pinning.** `mcp.AsToolsWithPolicy` allowlists
+  tools, pins descriptor fingerprints against rug pulls, and runs an
+  application inspector (ADR 0060).
+- **Skill scanning.** `skills.Config.Scanner` keeps flagged skills out
+  of the catalog (ADR 0061).
+- **Usage-limit wrap-up.** Limits are now enforced per turn as
+  documented, and `golem.WithWrapUp` answers a crossed bound with a
+  final turn instead of failing (ADR 0062).
+- **Completion checks.** `golem.WithOutputCheck` verifies an output
+  against application state and loops a rejection back to the model.
+
+## After v1.4 — additive minors
+
+- **Sandbox port for command execution**, so shell and code tools can
+  run behind an isolation boundary the application supplies.
+- **Guard detectors**: ready-made PII, secret, and injection detectors
+  built on the guard seams, if applications keep re-implementing them.
+- **Step checkpoints** for resuming a run mid-loop after a crash,
+  beyond today's partial-evidence resume.
+- **Batch execution** over many inputs with shared limits.
+- **AG-UI streaming** as an event surface for agent front ends.
 - **Stream retry beyond the first fragment**, only if usage demands a
   replay-safe design; today streamed turns are single-attempt by
   design.
 - **Toolset grouping**, only if MCP usage demands a grouping concept.
 - **Native provider-executed tools** (server-side search, code
   execution), demand-gated.
-- **MCP server mode**, exposing a Golem agent as an MCP server.
-- **Agent2Agent (A2A) protocol**, an agent-serving surface like MCP
-  server mode and deferred for the same reason: no requester yet, and
-  the seams an adapter would use — agent-as-tool outward, the model
-  port inward — are the ones v1 froze. When users ask, it lands
+- **Agent2Agent (A2A) protocol**, a second agent-serving surface beside
+  MCP server mode, deferred because there is no requester yet; the seams
+  an adapter would use — agent-as-tool outward, the model port inward —
+  are the ones v1 froze. When users ask, it lands
   additively.
 
 ## Not planned

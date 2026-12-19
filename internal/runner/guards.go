@@ -38,9 +38,12 @@ func resolveCall[Deps any](ctx context.Context, item *toolCallResult[Deps], deps
 	item.call = call
 	result, err := executeTool(ctx, item.declared, deps, item.call.Args, timeout)
 	if err == nil && len(config.ResultGuards) > 0 {
-		if guarded, blocked := guard.ApplyToolResult(ctx, config.ResultGuards, item.call, result); blocked != nil {
+		guarded, blocked := guard.ApplyToolResult(ctx, config.ResultGuards, item.call, result)
+		// A Replace verdict returns a nil *Blocked with the replacement
+		// text, so the guarded result is the one the model sees either way.
+		result = guarded
+		if blocked != nil {
 			item.guarded = true
-			result = guarded
 		}
 	}
 	if err == nil {
