@@ -94,30 +94,81 @@ type docxParagraph struct {
 	runs      []docxRun
 }
 
+func formatMarkdownRun(txt string, bold, italic, strike, code bool, hyperlink string) string {
+	if txt == "" {
+		return ""
+	}
+	if code {
+		txt = "`" + txt + "`"
+	}
+	if bold && italic {
+		txt = "***" + txt + "***"
+	} else if bold {
+		txt = "**" + txt + "**"
+	} else if italic {
+		txt = "*" + txt + "*"
+	}
+	if strike {
+		txt = "~~" + txt + "~~"
+	}
+	if hyperlink != "" {
+		txt = fmt.Sprintf("[%s](%s)", txt, hyperlink)
+	}
+	return txt
+}
+
+func isMonospaceFont(name string) bool {
+	v := strings.ToLower(name)
+	return strings.Contains(v, "courier") || strings.Contains(v, "consolas") ||
+		strings.Contains(v, "mono") || strings.Contains(v, "menlo")
+}
+
+func renderMarkdownTable(rows [][]string) string {
+	if len(rows) == 0 {
+		return ""
+	}
+	maxCols := 0
+	for _, row := range rows {
+		if len(row) > maxCols {
+			maxCols = len(row)
+		}
+	}
+	if maxCols == 0 {
+		return ""
+	}
+
+	var sb strings.Builder
+	for rowIndex, row := range rows {
+		sb.WriteString("|")
+		for colIndex := 0; colIndex < maxCols; colIndex++ {
+			val := ""
+			if colIndex < len(row) {
+				val = strings.ReplaceAll(row[colIndex], "|", `\|`)
+				val = strings.ReplaceAll(val, "\n", "<br>")
+			}
+			sb.WriteString(" " + strings.TrimSpace(val) + " |")
+		}
+		sb.WriteString("\n")
+
+		// Add separator after header row
+		if rowIndex == 0 {
+			sb.WriteString("|")
+			for colIndex := 0; colIndex < maxCols; colIndex++ {
+				sb.WriteString(" --- |")
+			}
+			sb.WriteString("\n")
+		}
+	}
+	return strings.TrimRight(sb.String(), "\n")
+}
+
 func (p *docxParagraph) text() string {
 	var sb strings.Builder
 	for _, r := range p.runs {
-		txt := r.text
-		if txt == "" {
+		if r.text == "" {
 			continue
 		}
-		if r.code {
-			txt = "`" + txt + "`"
-		}
-		if r.bold && r.italic {
-			txt = "***" + txt + "***"
-		} else if r.bold {
-			txt = "**" + txt + "**"
-		} else if r.italic {
-			txt = "*" + txt + "*"
-		}
-		if r.strike {
-			txt = "~~" + txt + "~~"
-		}
-		if r.hyperlink != "" {
-			txt = fmt.Sprintf("[%s](%s)", txt, r.hyperlink)
-		}
-		sb.WriteString(txt)
+		sb.WriteString(formatMarkdownRun(r.text, r.bold, r.italic, r.strike, r.code, r.hyperlink))
 	}
 	return sb.String()
 }
@@ -239,40 +290,10 @@ func parseDocxDocument(r io.Reader, rels map[string]string, opts Options) (*Docu
 		if len(top.table) == 0 {
 			return
 		}
-		// Render GFM Table
-		var sb strings.Builder
-		maxCols := 0
-		for _, row := range top.table {
-			if len(row) > maxCols {
-				maxCols = len(row)
-			}
-		}
-		if maxCols == 0 {
+		tblStr := renderMarkdownTable(top.table)
+		if tblStr == "" {
 			return
 		}
-
-		for rowIndex, row := range top.table {
-			sb.WriteString("|")
-			for colIndex := 0; colIndex < maxCols; colIndex++ {
-				val := ""
-				if colIndex < len(row) {
-					val = strings.ReplaceAll(row[colIndex], "|", `\|`)
-					val = strings.ReplaceAll(val, "\n", "<br>")
-				}
-				sb.WriteString(" " + strings.TrimSpace(val) + " |")
-			}
-			sb.WriteString("\n")
-
-			// Add separator after header row
-			if rowIndex == 0 {
-				sb.WriteString("|")
-				for colIndex := 0; colIndex < maxCols; colIndex++ {
-					sb.WriteString(" --- |")
-				}
-				sb.WriteString("\n")
-			}
-		}
-		tblStr := strings.TrimRight(sb.String(), "\n")
 		if len(tableStack) > 0 {
 			parent := &tableStack[len(tableStack)-1]
 			if parent.curCell.Len() > 0 {
@@ -364,9 +385,7 @@ func parseDocxDocument(r io.Reader, rels map[string]string, opts Options) (*Docu
 				if inRunPr {
 					for _, a := range elem.Attr {
 						if a.Name.Local == "ascii" || a.Name.Local == "hAnsi" {
-							v := strings.ToLower(a.Value)
-							if strings.Contains(v, "courier") || strings.Contains(v, "consolas") ||
-								strings.Contains(v, "mono") || strings.Contains(v, "menlo") {
+							if isMonospaceFont(a.Value) {
 								curRun.code = true
 							}
 						}

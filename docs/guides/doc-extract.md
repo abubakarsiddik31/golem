@@ -3,16 +3,16 @@
 ## Purpose
 
 Extract clean, structured Markdown, intact tables, and hierarchical outlines
-from Word (.docx), Excel (.xlsx), PowerPoint (.pptx), PDF (.pdf), Markdown (.md),
-CSV (.csv), TSV (.tsv), and plain text documents without third-party dependencies,
-Python, or an LLM.
+from Word (.docx), OpenDocument Text (.odt), Excel (.xlsx), PowerPoint (.pptx),
+PDF (.pdf), Markdown (.md), CSV (.csv), TSV (.tsv), and plain text documents
+without third-party dependencies, Python, or an LLM.
 
 ## When to use
 
 When an agent needs to inspect, analyze, or summarize office documents,
 spreadsheets, presentations, specifications, or datasets in the filesystem.
 Use `fileread` for simple text reading without formatting or outlines; use
-`docextract` when working with binary office formats (.docx, .xlsx, .pptx) or
+`docextract` when working with binary office formats (.docx, .odt, .xlsx, .pptx) or
 when you need outline navigation, sheet filtering, or structured table extraction.
 
 ## How it works
@@ -25,12 +25,19 @@ when you need outline navigation, sheet filtering, or structured table extractio
    so the agent's tool retry budget governs correction.
 2. Confines paths strictly inside `Root`: symlinks are resolved so a link
    inside the root cannot escape it.
-3. Automatically detects format from filename extension or container magic
-   bytes.
+3. Automatically detects format from filename extension, container magic
+   bytes, or the OpenDocument media type (`application/vnd.oasis.opendocument.text`).
 4. Parses content in pure Go:
    - Word (.docx): extracts headings (H1-H6), bulleted and numbered lists,
      inline styles (bold, italic, strikethrough, monospace), hyperlinks,
      drawings/images, and converts tables to GitHub-Flavored Markdown.
+   - OpenDocument Text (.odt): extracts headings (H1-H6), nested bulleted and
+     numbered lists, inline styles (bold, italic, strikethrough, monospace),
+     hyperlinks, images, document metadata, and converts tables to
+     GitHub-Flavored Markdown from `content.xml`. Each table is limited to
+     `MaxRowsPerSheet` (default 200) and 256 columns. Repetition is capped
+     at 200 rows and 64 copies of a cell. Expanded table data shares a
+     `DefaultMaxEntryBytes` budget across the document.
    - Excel (.xlsx): parses sheets, shared strings, numbers, booleans, and
      inline strings into Markdown tables per sheet.
    - PowerPoint (.pptx): reconstructs slide order, slide titles, body shapes,
@@ -61,8 +68,8 @@ The package also exposes standalone Go APIs `docextract.Extract` and
 ## Example
 
 Run `examples/doc-extract` — offline: a scripted agent extracts an outline from
-a Word report, tabular data from an Excel spreadsheet, and a targeted section
-from a Markdown document.
+a Word report, structured Markdown from an OpenDocument Text brief, tabular data
+from an Excel spreadsheet, and a targeted section from a Markdown document.
 
 ```go
 extractTool := docextract.MustNew[struct{}](docextract.Config{
@@ -82,7 +89,7 @@ agent, err := golem.New[struct{}, string](client, decoder,
 - `docextract.DetectFormat([]byte, string) docextract.Format`
 - `docextract.Config{Root string, MaxBytes int64, MaxRowsPerSheet int}`
 - `docextract.Options{Outline bool, Query string, Pages string, MaxBytes int64, MaxRowsPerSheet int}`
-- `docextract.Document`, `docextract.OutlineItem`, `docextract.Format`
+- `docextract.Document`, `docextract.OutlineItem`, `docextract.Format` (`FormatDocx`, `FormatODT`, `FormatXlsx`, `FormatPptx`, `FormatPDF`, `FormatMarkdown`, `FormatCSV`, `FormatTSV`, `FormatText`, `FormatUnknown`)
 - `docextract.ToolName`, `docextract.ToolDescription`
 - `docextract.DefaultMaxBytes`, `docextract.DefaultMaxEntryBytes`, `docextract.DefaultMaxUncompressedBytes`
 - `docextract.DecompressionLimitError{Entry string, Limit int64, Total bool}`

@@ -263,7 +263,7 @@ telemetry/    Tracing port with an SDK-free OpenTelemetry adapter
 mcp/          Model Context Protocol client (stdio & streaming HTTP)
 mcpserver/    Expose one Golem agent as an MCP tool (stdio or stateless HTTP)
 pdfextract/   Common tool: layout-aware PDF parser (tables, images, text)
-docextract/   Common tool: Word, Excel, PowerPoint, CSV, and Markdown extractor
+docextract/   Common tool: Word, OpenDocument Text, Excel, PowerPoint, CSV, and Markdown extractor
 webfetch/     Common tool: fetch a URL as agent-readable text
 websearch/    Common tool: ranked web search behind a backend port
 fileread/     Common tool: read a file as agent-readable text
