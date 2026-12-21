@@ -1,7 +1,8 @@
 // Package docextract provides a high-performance, multi-format document
 // extraction tool and library for Golem. It extracts clean, structured
-// Markdown from Word (.docx), Excel (.xlsx), PowerPoint (.pptx), PDF (.pdf),
-// Markdown (.md), CSV (.csv), TSV (.tsv), and plain text documents.
+// Markdown from Word (.docx), OpenDocument Text (.odt), Excel (.xlsx),
+// PowerPoint (.pptx), PDF (.pdf), Markdown (.md), CSV (.csv), TSV (.tsv),
+// and plain text documents.
 //
 // The tool is an ordinary tool.Tool[Deps]: it composes with any agent
 // dependency type and every agent option. Its name, description, and
@@ -38,6 +39,7 @@ type Format string
 
 const (
 	FormatDocx     Format = "docx"
+	FormatODT      Format = "odt"
 	FormatXlsx     Format = "xlsx"
 	FormatPptx     Format = "pptx"
 	FormatPDF      Format = "pdf"
@@ -54,7 +56,7 @@ var schema = json.RawMessage(`{
 	"properties": {
 		"path": {
 			"type": "string",
-			"description": "Path to the document relative to the root directory (.docx, .xlsx, .pptx, .pdf, .md, .txt, .csv, .tsv)."
+			"description": "Path to the document relative to the root directory (.docx, .odt, .xlsx, .pptx, .pdf, .md, .txt, .csv, .tsv)."
 		},
 		"outline": {
 			"type": "boolean",
@@ -339,6 +341,13 @@ func ExtractBytes(ctx context.Context, data []byte, filename string, opts Option
 		}
 		return extractDocx(src, opts)
 
+	case FormatODT:
+		src, err := openOfficeArchive(data, "odt")
+		if err != nil {
+			return nil, err
+		}
+		return extractODT(src, opts)
+
 	case FormatXlsx:
 		src, err := openOfficeArchive(data, "xlsx")
 		if err != nil {
@@ -412,6 +421,8 @@ func DetectFormat(data []byte, filename string) Format {
 	switch ext {
 	case ".docx":
 		return FormatDocx
+	case ".odt":
+		return FormatODT
 	case ".xlsx":
 		return FormatXlsx
 	case ".pptx":
@@ -433,9 +444,10 @@ func DetectFormat(data []byte, filename string) Format {
 		return FormatPDF
 	}
 	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
-		// Inspect zip file entries to distinguish docx / xlsx / pptx
+		// Inspect zip file entries to distinguish docx / odt / xlsx / pptx
 		zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 		if err == nil {
+			var mimetypeFile, manifestFile *zip.File
 			for _, f := range zr.File {
 				if strings.HasPrefix(f.Name, "word/") {
 					return FormatDocx
@@ -446,6 +458,15 @@ func DetectFormat(data []byte, filename string) Format {
 				if strings.HasPrefix(f.Name, "ppt/") {
 					return FormatPptx
 				}
+				switch f.Name {
+				case "mimetype":
+					mimetypeFile = f
+				case "META-INF/manifest.xml":
+					manifestFile = f
+				}
+			}
+			if isODTArchive(mimetypeFile, manifestFile) {
+				return FormatODT
 			}
 		}
 	}

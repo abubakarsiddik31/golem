@@ -1,7 +1,7 @@
 // Command doc-extract demonstrates the docextract common tool in action:
-// Word documents (.docx), Excel spreadsheets (.xlsx), PowerPoint decks (.pptx),
-// Markdown (.md), CSVs, and PDFs are extracted into clean, agent-readable Markdown.
-// Fully offline, zero external dependencies, and fast.
+// Word documents (.docx), OpenDocument Text documents (.odt), Excel spreadsheets (.xlsx),
+// PowerPoint decks (.pptx), Markdown (.md), CSVs, and PDFs are extracted into clean,
+// agent-readable Markdown. Fully offline, zero external dependencies, and fast.
 package main
 
 import (
@@ -45,6 +45,14 @@ func main() {
 	docxPath := filepath.Join(root, "q1-report.docx")
 	if err := os.WriteFile(docxPath, docxBytes, 0o644); err != nil {
 		fmt.Println("WriteFile docx:", err)
+		return
+	}
+
+	// Create sample OpenDocument Text (.odt) brief
+	odtBytes := generateSampleODT()
+	odtPath := filepath.Join(root, "policy-brief.odt")
+	if err := os.WriteFile(odtPath, odtBytes, 0o644); err != nil {
+		fmt.Println("WriteFile odt:", err)
 		return
 	}
 
@@ -93,24 +101,32 @@ Golem provides dependable, zero-dependency tools for AI agents.
 				Args: json.RawMessage(`{"path": "q1-report.docx", "outline": true}`),
 			},
 		}}},
-		// Step 2: Extract Excel spreadsheet
+		// Step 2: Extract OpenDocument Text brief
 		model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{
 			{
 				ID:   "call-2",
 				Name: docextract.ToolName,
-				Args: json.RawMessage(`{"path": "budget.xlsx"}`),
+				Args: json.RawMessage(`{"path": "policy-brief.odt"}`),
 			},
 		}}},
-		// Step 3: Extract Markdown section
+		// Step 3: Extract Excel spreadsheet
 		model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{
 			{
 				ID:   "call-3",
+				Name: docextract.ToolName,
+				Args: json.RawMessage(`{"path": "budget.xlsx"}`),
+			},
+		}}},
+		// Step 4: Extract Markdown section
+		model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{
+			{
+				ID:   "call-4",
 				Name: docextract.ToolName,
 				Args: json.RawMessage(`{"path": "architecture.md", "query": "Core Pillars"}`),
 			},
 		}}},
 		// Final summary
-		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Successfully analyzed all documents across Word, Excel, and Markdown."}},
+		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "Successfully analyzed all documents across Word, OpenDocument Text, Excel, and Markdown."}},
 	)
 
 	agent, err := golem.New[struct{}, string](client,
@@ -194,6 +210,56 @@ func generateSampleDocx() []byte {
     </w:tbl>
   </w:body>
 </w:document>`))
+
+	zw.Close()
+	return buf.Bytes()
+}
+
+func generateSampleODT() []byte {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+
+	mime, _ := zw.CreateHeader(&zip.FileHeader{Name: "mimetype", Method: zip.Store})
+	mime.Write([]byte("application/vnd.oasis.opendocument.text"))
+
+	content, _ := zw.Create("content.xml")
+	content.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content
+  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+  xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+  xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+  <office:automatic-styles>
+    <style:style style:name="Strong" style:family="text">
+      <style:text-properties fo:font-weight="bold"/>
+    </style:style>
+  </office:automatic-styles>
+  <office:body>
+    <office:text>
+      <text:h text:outline-level="1">OpenDocument Policy Brief</text:h>
+      <text:p>Public archives standardize on <text:span text:style-name="Strong">OpenDocument Text</text:span> for long-term readability.</text:p>
+      <text:list>
+        <text:list-item>
+          <text:p>Preserves document structure</text:p>
+          <text:list>
+            <text:list-item><text:p>Headings, nested lists, and tables</text:p></text:list-item>
+          </text:list>
+        </text:list-item>
+      </text:list>
+      <table:table>
+        <table:table-row>
+          <table:table-cell><text:p>Format</text:p></table:table-cell>
+          <table:table-cell><text:p>Status</text:p></table:table-cell>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell><text:p>.odt</text:p></table:table-cell>
+          <table:table-cell><text:p>Supported</text:p></table:table-cell>
+        </table:table-row>
+      </table:table>
+    </office:text>
+  </office:body>
+</office:document-content>`))
 
 	zw.Close()
 	return buf.Bytes()

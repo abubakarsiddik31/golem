@@ -21,7 +21,7 @@ example, and the README index agree.
 8. [File read](file-read.md) — the fileread common tool: workspace files as agent-readable text.
 9. [Command execution](command-execution.md) — the shell common tool: one command, combined output.
 10. [PDF extract](pdf-extract.md) — the pdfextract common tool: PDF documents as structured Markdown with tables and images.
-11. [Document extract](doc-extract.md) — the docextract common tool: Word, Excel, PowerPoint, Markdown, CSV, and multi-format documents.
+11. [Document extract](doc-extract.md) — the docextract common tool: Word, OpenDocument Text (.odt), Excel, PowerPoint, Markdown, CSV, and multi-format documents.
 12. [Agent skills](skills.md) — the skills common tool: standard SKILL.md folders loaded on demand.
 13. [MCP client](mcp-client.md) — bridging Model Context Protocol servers into agent tools.
 14. [Agent delegation](agent-delegation.md) — one agent as another agent's tool.
