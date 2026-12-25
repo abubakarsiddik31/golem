@@ -42,6 +42,29 @@ result, err := agent.RunStream(ctx, runCtx, "summarize the match",
     })
 ```
 
+## Serving over HTTP
+
+Run [the HTTP example](../../examples/http-server/main.go) with
+`go run ./examples/http-server`. It uses an offline `testmodel` fake unless
+`OPENAI_API_KEY` is set. Try both endpoints with the same conversation ID.
+
+```sh
+curl -s http://127.0.0.1:8080/chat -H 'Content-Type: application/json' \
+  -d '{"conversation_id":"demo","message":"Hello"}'
+curl -N http://127.0.0.1:8080/chat/stream -H 'Content-Type: application/json' \
+  -d '{"conversation_id":"demo","message":"Again"}'
+```
+
+The first response includes the answer, token counts and estimated cost.
+The second flushes a JSON string in each `delta` event, then a `done` event
+with the full result or an `error` event if the run fails. Passing
+`r.Context()` to both runs cancels generation when the client disconnects.
+
+The example keeps [sessions](sessions.md) in memory and applies [usage
+limits](usage-limits.md) per run. Prices are illustrative. For a deployed
+service, authenticate clients, scope IDs to their owners, expire old
+sessions and serialize turns for the same ID.
+
 ## API surface
 
 - `model.StreamingModel` — `GenerateStream(ctx, request, onDelta func(model.Delta) error) (Response, error)`
