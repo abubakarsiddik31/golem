@@ -44,7 +44,7 @@ result, err := agent.RunStream(ctx, runCtx, "summarize the match",
 
 ## Serving over HTTP
 
-Run [the HTTP example](../../examples/http-server/main.go) with
+Run the HTTP example with
 `go run ./examples/http-server`. It uses an offline `testmodel` fake unless
 `OPENAI_API_KEY` is set. Try both endpoints with the same conversation ID.
 
