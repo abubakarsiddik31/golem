@@ -46,7 +46,7 @@ onto `model.FinishReason` — identical on streamed and plain runs:
 ### OpenAI-compatible endpoints beyond OpenAI
 
 `providers/openai` speaks for every OpenAI-compatible API through its
-`BaseURL`; two get first-class treatment:
+`BaseURL`. Three providers have dedicated support:
 
 - **DeepSeek** — point `BaseURL` at `https://api.deepseek.com/v1`
   with `Model` `deepseek-chat` or `deepseek-reasoner`. Reasoning is
@@ -59,6 +59,11 @@ onto `model.FinishReason` — identical on streamed and plain runs:
   the API key, and names a couple of catalog constants. Everything
   else — tools, streaming, structured output — is the OpenAI adapter,
   because Groq speaks the same wire.
+- **Mistral** — `mistral.New` requires an API key and model. It defaults to
+  `https://api.mistral.ai/v1` and respects a custom `BaseURL`. Set
+  `MISTRAL_API_KEY` and run `go run ./examples/mistral`. The example uses
+  `mistral.ModelSmallLatest`
+  (`mistral-small-latest`) unless you set `MISTRAL_MODEL`.
 
 ## Prompt caching
 
@@ -264,6 +269,7 @@ focusedClient, _ := openai.New(openai.Config{
 
 - `openai.New(openai.Config{APIKey, BaseURL, Model, Temperature, TopP, MaxTokens, HTTPClient})`
 - `groq.New(openai.Config{APIKey, Model, ...})` — the Groq preset: base URL filled, key required; `groq.DefaultBaseURL`, `groq.ModelLlama3370B`, `groq.ModelDeepSeekR1DistillLlama`
+- `mistral.New(openai.Config{APIKey, Model, ...})` — the Mistral preset: base URL filled, key required; `mistral.DefaultBaseURL`, `mistral.ModelSmallLatest`, `mistral.Preset`
 - `anthropic.New(anthropic.Config{APIKey, BaseURL, Model, MaxTokens, Temperature, TopP, Effort, CacheControl, Citations, HTTPClient})`
 - `anthropic.CacheControl{TTL}` — automatic prompt caching; `anthropic.CacheOneHour`
 - `gemini.New(gemini.Config{APIKey, BaseURL, Model, Temperature, TopP, MaxTokens, HTTPClient})`
@@ -295,7 +301,7 @@ focusedClient, _ := openai.New(openai.Config{
   | Groq | `https://api.groq.com/openai/v1` — or the `providers/groq` preset |
   | OpenRouter | `https://openrouter.ai/api/v1` |
   | DeepSeek | `https://api.deepseek.com/v1` |
-  | Mistral | `https://api.mistral.ai/v1` |
+  | Mistral | `https://api.mistral.ai/v1` — or the `providers/mistral` preset |
   | xAI (Grok) | `https://api.x.ai/v1` |
   | Perplexity | `https://api.perplexity.ai` |
   | Cerebras | `https://api.cerebras.ai/v1` |
