@@ -102,8 +102,9 @@ func sseData(line string) (string, bool) {
 type streamAssembler struct {
 	content strings.Builder
 	calls   []model.ToolCall
-	args    []strings.Builder
-	usage   model.Usage
+	// Grow the slice without moving a builder that has already received a fragment.
+	args  []*strings.Builder
+	usage model.Usage
 	// finish keeps the terminal cause carried by the final choice chunk.
 	finish model.FinishReason
 	// thinking accumulates reasoning fragments from endpoints that return
@@ -173,7 +174,7 @@ func (a *streamAssembler) consume(data string, onDelta func(model.Delta) error) 
 func (a *streamAssembler) toolCallFragment(call chatToolCallDelta) model.ToolCallDelta {
 	for call.Index >= len(a.calls) {
 		a.calls = append(a.calls, model.ToolCall{})
-		a.args = append(a.args, strings.Builder{})
+		a.args = append(a.args, new(strings.Builder))
 	}
 	fragment := model.ToolCallDelta{
 		Index:        call.Index,
