@@ -25,9 +25,11 @@ stored under it before the run. Loaded history flows through the same
 history processor and validation as history the caller passed. After
 every run, the full conversation is saved back: `Result.Messages`
 after success, `RunError.Partial.Messages` after a failure, nothing
-when a failure produced no evidence. A paused run saves its
-transcript, so a process that dies holding an approval prompt leaves
-a resumable store.
+when a failure produced no new evidence. If the first model request
+fails, an existing session keeps its previous transcript. The
+unanswered prompt stays out of the next run's history. A paused run
+saves its transcript, so a process that dies holding an approval
+prompt leaves a resumable store.
 
 A load failure fails the run before any model call. A save failure
 returns the run's result **and** the save error — the model did

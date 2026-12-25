@@ -97,7 +97,7 @@ func (a *Agent[Deps, Output]) RunWithDeferredResults(ctx context.Context, runCtx
 	messages := a.resumeMessages(a.resolveInstructions(ctx, runCtx),
 		mergeResolutions(history, resolutions), contextMessages, prompt, runOpts.promptParts, identity)
 	result, err := a.runLoop(ctx, runCtx, messages, nil, identity, a.observerFor(runOpts))
-	return a.finishRun(ctx, runOpts, identity, result, err)
+	return a.finishRun(ctx, runOpts, identity, 0, result, err)
 }
 
 // prepareRun applies run options and the history processor, then
