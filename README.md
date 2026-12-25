@@ -35,7 +35,7 @@ Python frameworks like Pydantic AI made agent prototyping easy. Production syste
 - **Zero dependencies:** standard library only, so builds are fast and the supply-chain surface is small.
 - **Cost-bounded:** cap tokens, requests, tool calls, or dollars per run.
 - **Offline-testable:** `testmodel` scripts a model deterministically, so agent tests need no network, mocks, or API key. See [Testing Without a Provider](#testing-without-a-provider).
-- **Any model:** OpenAI, Anthropic, Gemini, Bedrock, Azure, Groq, DeepSeek, Ollama, and LM Studio.
+- **Any model:** OpenAI, Anthropic, Gemini, Bedrock, Azure, Groq, Mistral, DeepSeek, Ollama, and LM Studio.
 - **Self-correcting:** the model can retry bad tool calls or output (`ModelRetry`), with fallback models, backoff, and per-tool timeouts.
 - **Auditable:** every run returns messages, token usage, cost, and live events. A failed run keeps its partial evidence (`RunError.Partial`).
 - **Human-in-the-loop:** pause a run for approval or an external result, then resume it.
@@ -166,6 +166,7 @@ Golem ships with standard-library-only adapters for all major frontier and open-
 | **Ollama / Local** | `providers/openai` | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | — |
 | **DeepSeek** | `providers/openai` | :white_check_mark: | :white_check_mark: (`reasoning_content` + `<think>`) | — | — | — |
 | **Groq** | `providers/groq` | :white_check_mark: | :white_check_mark: | — | — | — |
+| **Mistral** | `providers/mistral` | :white_check_mark: | — | — | — | — |
 | **OpenAI-Compatible** | `providers/openai` | :white_check_mark: | :white_check_mark: | :white_check_mark: | :white_check_mark: | — |
 
 ---
@@ -223,6 +224,7 @@ Runnable programs live in [`examples/`](examples/), one per capability. Provider
 
 - **Start here:** [`minimal`](examples/minimal/main.go) · [`tools`](examples/tools/main.go) · [`structured-output`](examples/structured-output/main.go) · [`structured-output-tool`](examples/structured-output-tool/main.go) · [`conversation`](examples/conversation/main.go) · [`cli-assistant`](examples/cli-assistant/main.go) · [`testing-without-a-provider`](examples/testing-without-a-provider/main.go)
 - **Providers:** [`anthropic`](examples/anthropic/main.go) · [`gemini`](examples/gemini/main.go) · [`azure`](examples/azure/main.go) · [`bedrock`](examples/bedrock/main.go) · [`groq`](examples/groq/main.go) · [`deepseek`](examples/deepseek/main.go) · [`local-models`](examples/local-models/main.go) · [`fallback`](examples/fallback/main.go)
+  · [`mistral`](examples/mistral/main.go)
 - **Tools and MCP:** [`tool-results`](examples/tool-results/main.go) · [`tool-preparation`](examples/tool-preparation/main.go) · [`tool-output-limit`](examples/tool-output-limit/main.go) · [`tool-output-spill`](examples/tool-output-spill/main.go) · [`tool-search`](examples/tool-search/main.go) · [`deferred-tools`](examples/deferred-tools/main.go) · [`self-correction`](examples/self-correction/main.go) · [`output-check`](examples/output-check/main.go) · [`loop-detection`](examples/loop-detection/main.go) · [`mcp-client`](examples/mcp-client/main.go) · [`mcp-http`](examples/mcp-http/main.go) · [`mcp-auth`](examples/mcp-auth/main.go) · [`mcp-server`](examples/mcp-server/main.go) · [`mcp-elicitation`](examples/mcp-elicitation/main.go) · [`mcp-pinning`](examples/mcp-pinning/main.go) · [`skills`](examples/skills/main.go) · [`planning`](examples/planning/main.go) · [`memory`](examples/memory/main.go) · [`memory-files`](examples/memory-files/main.go)
 - **Common tools:** [`web-search`](examples/web-search/main.go) · [`web-fetch`](examples/web-fetch/main.go) · [`file-read`](examples/file-read/main.go) · [`command-execution`](examples/command-execution/main.go) · [`pdf-extract`](examples/pdf-extract/main.go) · [`doc-extract`](examples/doc-extract/main.go) · [`ocr-scanned-pdf`](examples/ocr-scanned-pdf/main.go)
 - **Agents and workflows:** [`delegation`](examples/delegation/main.go) · [`orchestration`](examples/orchestration/main.go)
