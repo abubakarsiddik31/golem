@@ -67,6 +67,8 @@ func main() {
 	// A failure is not the end of a conversation: partial evidence is
 	// saved too, so the run can resume from the store. This one fails
 	// at the decode stage and still leaves a resumable transcript.
+	// If the first model request had failed before producing a reply,
+	// the store would still hold just the two earlier turns.
 	broken, err := golem.New[struct{}, int](testmodel.New().Respond(
 		model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "forty two"}},
 	), golem.DecodeFunc[int](func(_ context.Context, r model.Response) (int, error) {

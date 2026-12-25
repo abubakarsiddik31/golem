@@ -1062,11 +1062,11 @@ func (a *Agent[Deps, Output]) execute(ctx context.Context, runCtx RunContext[Dep
 	prompt, blocked := guard.ApplyInput(ctx, a.inputGuards, prompt)
 	if blocked != nil {
 		result, err := a.refusalRun(ctx, a.resolveInstructions(ctx, runCtx), history, contextMessages, prompt, runOpts.promptParts, identity, blocked)
-		return a.finishRun(ctx, runOpts, identity, result, err)
+		return a.finishRun(ctx, runOpts, identity, 0, result, err)
 	}
 	messages := a.requestMessages(a.resolveInstructions(ctx, runCtx), history, contextMessages, prompt, runOpts.promptParts, identity)
 	result, err := a.runLoop(ctx, runCtx, messages, onDelta, identity, a.observerFor(runOpts))
-	return a.finishRun(ctx, runOpts, identity, result, err)
+	return a.finishRun(ctx, runOpts, identity, len(messages), result, err)
 }
 
 // refusalRun ends a blocked-input run without a model call: the
@@ -1097,7 +1097,11 @@ func (a *Agent[Deps, Output]) refusalRun(ctx context.Context, instructions strin
 // context is already done, because evidence survives cancellation by
 // design; it cannot fail the run, but it is reported: a save failure
 // returns the run's result and the save error together.
-func (a *Agent[Deps, Output]) finishRun(ctx context.Context, opts runOptions, identity runner.RunIdentity, result Result[Output], err error) (Result[Output], error) {
+//
+// inputLen excludes the initial request from the evidence of a failed run.
+// Refusals and deferred resolutions already carry new evidence, so their
+// callers pass zero.
+func (a *Agent[Deps, Output]) finishRun(ctx context.Context, opts runOptions, identity runner.RunIdentity, inputLen int, result Result[Output], err error) (Result[Output], error) {
 	if opts.session == nil {
 		return result, err
 	}
@@ -1107,7 +1111,12 @@ func (a *Agent[Deps, Output]) finishRun(ctx context.Context, opts runOptions, id
 	} else {
 		var runErr *RunError
 		if errors.As(err, &runErr) && runErr.Partial != nil {
-			toSave = runErr.Partial.Messages
+			// Partial can retain a previous assistant turn for the caller.
+			// Only persist a transcript if this run made progress.
+			p := runErr.Partial
+			if len(p.Messages) > inputLen || p.ToolCalls > 0 || p.Usage != (model.Usage{}) {
+				toSave = p.Messages
+			}
 		}
 	}
 	if len(toSave) == 0 {

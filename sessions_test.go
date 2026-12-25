@@ -215,7 +215,8 @@ func TestSessionSavesPartialEvidenceAndSkipsActivitylessFailures(t *testing.T) {
 
 	// A failure before any activity saves nothing: a fresh conversation
 	// under another id stays absent, and an existing one is not clobbered.
-	failing := testmodel.New().Fail(errors.New("provider down"))
+	down := errors.New("provider down")
+	failing := testmodel.New().Fail(down, down)
 	failingAgent, err := golem.New[struct{}, string](failing, golem.DecodeFunc[string](decodeContent))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -228,8 +229,17 @@ func TestSessionSavesPartialEvidenceAndSkipsActivitylessFailures(t *testing.T) {
 	if _, ok := store.stored["conv-2"]; ok {
 		t.Fatal("an activityless failure was saved")
 	}
-	if len(store.stored["conv-1"]) != 2 {
-		t.Fatal("the earlier conversation was clobbered by the failed run")
+
+	// Retry on the same ID. A previous assistant turn belongs to the
+	// loaded history and must not trigger a save of the unanswered prompt.
+	_, err = failingAgent.Run(context.Background(), golem.RunContext[struct{}]{}, "new question",
+		golem.WithSession(store), golem.WithConversationID("conv-1"))
+	var runErr *golem.RunError
+	if !errors.Is(err, down) || !errors.As(err, &runErr) || runErr.Stage != golem.StageModel {
+		t.Fatalf("Run() error = %v, want the original provider failure at the model stage", err)
+	}
+	if got := store.stored["conv-1"]; len(got) != len(saved) || got[1].Content != "forty two" {
+		t.Fatalf("the failed request changed the earlier conversation: %+v", got)
 	}
 }
 
